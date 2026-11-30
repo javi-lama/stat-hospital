@@ -72,7 +72,7 @@ Instrucciones para desplegar el entorno clínico localmente:
 
 1.  **Clonar el repositorio:**
     ```bash
-    git clone [https://github.com/tu-usuario/stat-app.git](https://github.com/tu-usuario/stat-app.git)
+    git clone https://github.com/javi-lama/stat-hospital.git
     ```
 2.  **Instalar dependencias:**
     ```bash
