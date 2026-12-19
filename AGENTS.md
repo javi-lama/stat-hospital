@@ -1,234 +1,52 @@
-# AGENTS.md
+# STAT. — working rules
 
-This file provides guidance to Codex (Codex.ai/code) when working with code in this repository.
-
-## Project Overview
-
-STAT. is a high-performance hospital workflow management system (EHR-lite) for real-time clinical task execution. Built for medical teams in Peru with Spanish-first UI.
-
-**Current:** v2.0-evos-bh branch (Multi-tenant + EVOS/BH tracking module)
+Real-time hospital task board (beds, tasks, EVOS & BH) used on shared ward computers and phones in Peru.
+React 19, TypeScript, Vite, Tailwind 4, Supabase, deployed on Vercel.
 
 ## Commands
 
 ```bash
-npm run dev          # Start Vite dev server (HMR)
-npm run build        # TypeScript check + Vite production build
-npm run lint         # ESLint check
-npm run preview      # Preview production build locally
+npm run dev:local   # app against the local database: use this one to develop
+npm run dev         # app against .env.local, which points to PRODUCTION data
+npm run lint && npm test && npm run build   # run before every commit
+supabase start      # local database; synthetic users are in supabase/seed.sql
+npm run db:test     # schema, trigger and permission tests
+npm run db:types    # regenerate src/types/database.ts after a migration
 ```
 
-No test runner configured yet.
+## Where things go
 
-## Tech Stack
+- `src/app`: router, session, active ward. `src/layout`: frame around the screens.
+- `src/features/<domain>`: screens with their state. `src/ui`: pieces without domain knowledge.
+- `src/services`: the only code that talks to Supabase (ESLint enforces it). It maps rows to `src/types/domain.ts`.
+- `src/lib`: pure functions. No barrel files.
 
-- **Frontend:** React 19 + TypeScript 5.9 (strict mode)
-- **Routing:** React Router 7
-- **State:** React Context API + Custom Hooks
-- **Styling:** Tailwind CSS 4 + custom theme (primary: #2985a3)
-- **Forms:** React Hook Form + Zod validation
-- **Backend:** Supabase (PostgreSQL + Realtime WebSockets + RLS)
-- **Build:** Vite 7
-- **Notifications:** Sonner
+## Patient data
 
-## Architecture
+- Never print, log or commit patient rows. `console.error` the error, not the data.
+- Never cache Supabase responses in the service worker or `localStorage`.
+- Deletes are soft (`deleted_at`), and clients have no DELETE permission.
+- Every signed-in account can read and write all wards, so public sign-up must stay disabled in Supabase Auth.
 
-### Directory Structure
+## Data
 
-```
-src/
-├── main.tsx              # Entry point with StrictMode + AppProvider
-├── App.tsx               # React Router config
-├── contexts/AppContext   # Global state: auth session, user, activeWard
-├── components/           # UI components
-├── hooks/                # Custom hooks (realtime, optimistic mutations)
-├── services/api.ts       # Supabase API layer (50+ functions)
-├── lib/                  # Utilities (dateUtils, progressUtils, handoffGenerator)
-└── types.ts              # TypeScript interfaces
-```
+- Scope every read, bulk write and subscription by `ward_id`. A trigger fills it in `tasks` and `daily_tracking`.
+- Dates are calendar days in local time (`formatDateForDB`). Never use `toISOString()` for a day: in Lima it is already tomorrow from 19:00.
+- A write that may match no rows must fail loudly (`assertUpdated`, `.single()`).
+- Filter by value instead of sending long id lists: `.in('id', …)` fails beyond about 50 ids.
+- Change the schema only with a new file in `supabase/migrations`. It must work with the client already deployed, because the database goes first and tabs stay open for days.
 
-### Key Components
+## State
 
-- **MainLayout.tsx** - Date navigation + census data fetching
-- **WardLobby.tsx** - Ward selection (multi-tenant entry point)
-- **WardDashboard.tsx** - Main patient grid with task management
-- **PatientCard.tsx** - Individual patient/bed display with tasks
-- **EvosBhTracker.tsx** - Daily EVOS & BH tracking matrix
+- `useWardDay` owns the data of a ward, keyed by day, and reloads on every reconnection. Do not copy it into component state.
+- Optimistic updates undo only their own field or step, never a snapshot of the whole list.
+- Reducers return the same reference when nothing changes. `PatientCard` and `TaskRow` are memoized: pass them stable props.
+- Keep `StrictMode`. Do not add Redux or another state library.
 
-### Custom Hooks (Critical)
+## Interface
 
-- **useRealtimeCensus** - Fetches patients/tasks + Supabase Realtime subscriptions
-- **useOptimisticMutations** - "Trust but Verify" pattern for instant UI + server sync
-- **useEvosBh** - EVOS/BH tracking with optimistic updates + realtime
-
-## Core Patterns
-
-### 1. Multi-Tenant Ward Isolation
-
-- All data scoped by `ward_id` (hospital department)
-- API calls require wardId parameter
-- Realtime subscriptions use `filter: ward_id=eq.${wardId}`
-- Client-side gatekeeper validates events belong to current ward
-
-### 2. Optimistic Updates ("Trust but Verify")
-
-- **TRUST:** Immediate UI update with temporary ID
-- **VERIFY:** Server confirms, replace tempId with real ID
-- **ROLLBACK:** Automatic revert on errors
-- Prevents double-clicks with `hasPendingMutations` guard
-
-### 3. Realtime Subscriptions
-
-- Channel naming: `realtime:census:${wardId}:${dateStr}`
-- Server-side filter on `ward_id` for patients table
-- Client-side gatekeeper for tasks (no direct ward_id column)
-- useRef to prevent stale closures in callbacks
-
-### 4. Soft Deletes
-
-- Tasks use `deleted_at` timestamp instead of hard delete
-- Enables undo functionality
-- Query excludes `deleted_at IS NOT NULL`
-
-### 5. UPSERT for Daily Tracking
-
-- `daily_tracking` table: unique on (patient_id, tracking_date)
-- toggleTracking() uses UPSERT - creates if not exists, updates if exists
-
-### 6. Batching for Bulk Operations
-
-- Supabase REST API has ~8KB URL limit
-- `.in('id', ids)` with 50+ UUIDs exceeds limit → 400 Bad Request
-- Solution: Batch operations in chunks of 50 IDs
-- Applied to: `clearTasksForDate()`, `restoreTasks()`
-
-### 7. Data Hygiene System (Lazy Cleanup)
-
-- **Daily maintenance** runs on first app load per day (localStorage guard)
-- `archive_old_tasks()` - Moves completed tasks >30 days to `tasks_archive`
-- `check_task_health()` - Creates alert if active tasks >5000
-- `validate_task_date()` - Trigger rejects dates >1 year past/future
-- Called from `AppContext.tsx` via `api.runMaintenanceIfNeeded()`
-
-## Database Schema (Supabase)
-
-### Core Tables
-
-- **patients** - ward_id, bed_number, diagnosis, status
-- **tasks** - patient_id, description, steps (JSONB), is_completed, deleted_at
-- **daily_tracking** - patient_id, tracking_date, evos_done, bh_done, assigned_md
-- **profiles** - user profile linked to auth
-- **wards** - hospital departments/services
-
-### System Tables (Data Hygiene)
-
-- **tasks_archive** - Archived tasks (>30 days completed or >7 days deleted)
-- **system_alerts** - Monitoring alerts (task_count_high, etc.)
-- **v_system_health** - View: active_tasks, archived_tasks, pending_alerts
-
-### PostgreSQL Functions (RPC)
-
-- `archive_old_tasks()` - Returns count of archived tasks
-- `check_task_health()` - Creates alert if threshold exceeded
-- `validate_task_date()` - Trigger on tasks INSERT/UPDATE
-
-### Task Types
-
-```
-lab | imaging | admin | procedure | consult | paperwork | supervision
-```
-
-### Task Steps (JSONB)
-
-```json
-[{ "label": "Ordenado", "value": true }, { "label": "Hecho", "value": false }, { "label": "Revisado", "value": false }]
-```
-
-## Styling Conventions
-
-### Tailwind Theme (src/index.css)
-
-- Primary: `#2985a3` (healthcare blue)
-- Secondary: `#57818e`
-- Success: `#40BF40`
-- Use `cn()` utility from lib/utils.ts for class composition
-
-### Class Utility
-
-```typescript
-import { cn } from '@/lib/utils';
-cn('base-class', condition && 'conditional-class', props.className)
-```
-
-### Icons
-
-Material Symbols font (Outlined, weight 400-700):
-```tsx
-<span className="material-symbols-outlined">icon_name</span>
-```
-
-## Spanish-First UI
-
-All user-facing text is in Spanish. No i18n library - strings hardcoded.
-
-- Date formatting: `toLocaleDateString('es-ES', {...})`
-- "Hoy" (Today), "Editar" (Edit), "Borrar" (Delete)
-
-## API Patterns (services/api.ts)
-
-### Fetching with Ward Scope
-
-```typescript
-const { data } = await supabase
-  .from('patients')
-  .select('*')
-  .eq('ward_id', wardId);
-```
-
-### INNER JOIN for Related Tables
-
-```typescript
-const { data } = await supabase
-  .from('tasks')
-  .select('*, patients!inner(ward_id)')
-  .eq('patients.ward_id', wardId);
-```
-
-### Date Formatting
-
-```typescript
-import { formatDateForDB } from '@/lib/dateUtils';
-formatDateForDB(new Date()) // "2026-03-01"
-```
-
-## State Flow
-
-```
-User Action → Component → useOptimisticMutations (instant UI)
-                              ↓
-                        api.ts (Supabase call)
-                              ↓
-                        PostgreSQL + Realtime broadcast
-                              ↓
-                        useRealtimeCensus (event handler)
-                              ↓
-                        State update → Re-render
-```
-
-## Known Issues / Pending
-
-- **PWA:** Manifest configured but no service worker for offline support.
-
-## Resolved Issues (2026-03-09)
-
-- **Ghost Tasks Bug:** Tasks appearing/disappearing due to old data contamination. Fixed with SQL cleanup + unique channel IDs for StrictMode.
-- **Bulk Delete 400 Error:** URL length exceeded with many tasks. Fixed with batching (50 IDs per request).
-- **Realtime StrictMode:** WebSocket race conditions fixed with unique channel IDs per effect execution.
-
-## Do NOT
-
-- Add English translations without explicit request
-- Remove StrictMode from main.tsx
-- Use Redux or external state management
-- Create hard deletes - use soft delete pattern
-- Skip wardId validation in API calls
-- Use `.in('id', ids)` with >50 IDs - use batching pattern instead
+- All visible text is in Spanish, written in the component. Code and comments are in English.
+- Use the `@theme` colors of `src/index.css` (`primary`, `success`…), not hex values.
+- Add a new icon to `src/ui/iconNames.ts` and to `icon_names` in `index.html`. A test compares them.
+- Confirm destructive actions with `ConfirmDialog`, and offer DESHACER.
+- A new external domain must be added to the CSP in `vercel.json`.

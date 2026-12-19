@@ -35,7 +35,7 @@ STAT. centraliza la sala en una interfaz colaborativa de latencia cero. Está co
 * **Carry-Over Inteligente:** Motor de migración de tareas de un clic para trasladar pendientes al día actual, eliminando la transcripción manual.
 
 #### 📱 Experiencia Clínica
-* **Progressive Web App (PWA):** Instalable en iOS y Android con renderizado *standalone* y soporte *Maskable Icon* para una experiencia nativa.
+* **Progressive Web App (PWA):** Instalable en iOS y Android. Sin red abre la aplicación, pero nunca guarda datos de pacientes en el equipo.
 * **UI Liquida:** Grilla responsiva conservadora que evita la colisión visual de datos en pantallas clínicas densas.
 * **Hand-off Inteligente:** Generación automatizada de reportes de guardia compactos, listos para pegar y conformes a estándares de comunicación segura.
 
@@ -48,7 +48,7 @@ Construido para escalar en entornos hospitalarios de alta demanda:
 * **Frontend:** [React](https://react.dev/) + [TypeScript](https://www.typescriptlang.org/) (Tipado estricto para seguridad de datos médicos).
 * **State Management:** Context API + Custom Hooks para segregación lógica.
 * **Build Engine:** [Vite](https://vitejs.dev/) (HMR ultrarrápido).
-* **UI/UX:** [Tailwind CSS](https://tailwindcss.com/) (Sistema utilitario de diseño) + Componentes Radix/Shadcn.
+* **UI/UX:** [Tailwind CSS](https://tailwindcss.com/) (Sistema utilitario de diseño) + componentes propios.
 * **Backend & Database:** [Supabase](https://supabase.com/) (PostgreSQL + RLS Policies + Realtime Subscriptions).
 * **Deployment:** [Vercel](https://vercel.com/) (Edge Network & CI/CD pipeline).
 
@@ -76,18 +76,21 @@ Instrucciones para desplegar el entorno clínico localmente:
     ```
 2.  **Instalar dependencias:**
     ```bash
-    npm install
+    npm ci
     ```
-3.  **Configurar credenciales (Environment Variables):**
-    Crea un archivo `.env` en el directorio raíz:
-    ```env
-    VITE_SUPABASE_URL=your_supabase_project_url
-    VITE_SUPABASE_ANON_KEY=your_supabase_anon_key
-    ```
-4.  **Iniciar el servidor de desarrollo:**
+3.  **Iniciar la base de datos local** (requiere Docker y la [CLI de Supabase](https://supabase.com/docs/guides/local-development)):
     ```bash
-    npm run dev
+    supabase start
     ```
+    Crea el esquema desde `supabase/migrations` y carga pacientes ficticios. Los usuarios de prueba están en `supabase/seed.sql`.
+4.  **Iniciar la aplicación contra esa base:**
+    ```bash
+    npm run dev:local
+    ```
+
+Para usar otro proyecto de Supabase, define `VITE_SUPABASE_URL` y `VITE_SUPABASE_ANON_KEY` en `.env.local` y ejecuta `npm run dev`. En Vercel son obligatorias: sin ellas el build falla.
+
+Las reglas para contribuir (estructura, datos clínicos y migraciones) están en [`AGENTS.md`](AGENTS.md).
 
 ---
 

@@ -1,5 +1,19 @@
 # STAT. — Plan Maestro de Refactorización Total e Infraestructura
 
+> [!WARNING]
+> **Documento histórico.** Es la auditoría previa a la refactorización de diciembre de 2026. Las reglas vigentes están en [`AGENTS.md`](../AGENTS.md). No apliques sus propuestas tal cual: al verificarlas, varias resultaron falsas.
+>
+> | Punto | Lo verificado |
+> |---|---|
+> | C5, backfill | `AT TIME ZONE 'America/Lima'` **movería cada tarea un día atrás**. La app guarda medianoche UTC, así que se convirtió en UTC y sin renombrar la columna. |
+> | C1 | En producción `anon` ya no tenía permisos y el registro estaba cerrado. Solo el SQL del repositorio abría el acceso. Se optó por un equipo único, sin `ward_memberships`. |
+> | H4 | No hace falta una RPC: con `ward_id` en `tasks`, borrar o restaurar el día es un solo `UPDATE`. |
+> | H8 | `REPLICA IDENTITY FULL` no sirve: con RLS, Realtime solo envía la clave primaria en un `DELETE`. Las camas pasaron a borrado lógico. |
+> | M2 | La interfaz nunca tuvo una alerta de paciente crítico. |
+> | M7 | `"UCI-1"` daba la cama 1, no la 87. |
+> | M8 | Se conservó el gesto de trackpad, que ahora solo cuenta si empieza arriba del todo. |
+> | §8, bundle | Menos de 95 KB no es alcanzable con este stack: React y el router ya ocupan 92 KB. |
+
 > **Alcance:** Auditoría línea por línea del 100% del repositorio (`src/`, `migrations/`, `schema.sql`, `seed_data.sql`, configs, build y despliegue) ejecutada mediante orquestación de 7 subagentes especializados (Gemini Helium) + verificación estática (`tsc -b`, `eslint`).
 > **Restricciones de diseño (`AGENTS.md`):** React 19 + TypeScript 5.9 + Tailwind CSS 4 + Supabase + Vite 7 · `StrictMode` activo · React Context + Custom Hooks (sin Redux/gestores externos) · UI 100% Español · Soft-delete · Aislamiento multi-tenant por `ward_id`.
 
