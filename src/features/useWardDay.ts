@@ -36,6 +36,7 @@ export function useWardDay<T>({ name, wardId, date, load, tables, onRow }: WardD
     const [failedDate, setFailedDate] = useState<string | null>(null);
     const [connection, setConnection] = useState<Connection>('connecting');
     const request = useRef<AbortController | null>(null);
+    const dateOnScreen = useRef(date);
     /** Counts changes, to notice the ones that happen while a request is in flight. */
     const revision = useRef(0);
 
@@ -47,7 +48,9 @@ export function useWardDay<T>({ name, wardId, date, load, tables, onRow }: WardD
         });
     }, []);
 
+    /** Loads the day on screen, even when called by an action that began on another day. */
     const reload = useCallback(async () => {
+        const date = dateOnScreen.current;
         request.current?.abort();
         const controller = new AbortController();
         request.current = controller;
@@ -69,12 +72,13 @@ export function useWardDay<T>({ name, wardId, date, load, tables, onRow }: WardD
         } finally {
             if (request.current === controller) request.current = null;
         }
-    }, [name, wardId, date, load]);
+    }, [name, wardId, load]);
 
     useEffect(() => {
+        dateOnScreen.current = date;
         void reload();
         return () => request.current?.abort();
-    }, [reload]);
+    }, [date, reload]);
 
     const handleRow = useEffectEvent((change: WardRow) => onRow(change, { update, reload }));
     const handleStatus = useEffectEvent((isLive: boolean) => {

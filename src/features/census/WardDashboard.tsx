@@ -26,7 +26,7 @@ export function WardDashboard() {
             isLoaded={isLoaded}
             hasFailed={hasFailed}
             connection={connection}
-            onRetry={reload}
+            onReload={reload}
             loadingText="Cargando Censo..."
         >
             <CensusStatsGrid patients={patients} />

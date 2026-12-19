@@ -55,17 +55,24 @@ export function useEvosBh(wardId: string, date: string) {
     ) => {
         const key = `${date}|${patientId}`;
         const inFlight = pending.current.get(key);
-        if (inFlight && field in inFlight) return; // still saving this very field
         const show = (patch: Partial<DailyTracking>) =>
             update((tracking, day) => (day === date ? patchTracking(tracking, patientId, patch) : tracking));
 
         pending.current.set(key, { ...inFlight, [field]: value });
         show({ [field]: value });
+        if (inFlight && field in inFlight) return; // the save in progress continues with this value
+
+        let confirmed = previous;
+        let next = value;
         try {
-            await saveTrackingField(patientId, date, field, value);
+            do {
+                await saveTrackingField(patientId, date, field, next);
+                confirmed = next;
+                next = pending.current.get(key)?.[field] as DailyTracking[K];
+            } while (next !== confirmed);
         } catch (error) {
             console.error('[evos-bh] save failed:', error);
-            show({ [field]: previous });
+            show({ [field]: confirmed });
             toast.error('Sin conexión: el cambio no se guardó');
         } finally {
             const rest = { ...pending.current.get(key) };

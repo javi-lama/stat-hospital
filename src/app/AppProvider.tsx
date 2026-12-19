@@ -8,9 +8,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
     const [session, setSession] = useState<Session | null | undefined>(undefined);
     const [wards, setWards] = useState(readWards);
 
-    useEffect(() => onSessionChange((next) => {
+    useEffect(() => onSessionChange((next, hasSignedOut) => {
         setSession(next);
-        if (!next) setWards(NO_WARD); // shared computers: the next user starts clean
+        if (hasSignedOut) setWards(NO_WARD); // shared computers: the next user starts clean
     }), []);
 
     useEffect(() => saveWards(wards), [wards]);

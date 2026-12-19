@@ -1,6 +1,6 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useId, useState } from 'react';
-import { useForm } from 'react-hook-form';
+import { useForm, useWatch } from 'react-hook-form';
 import { toast } from 'sonner';
 import { z } from 'zod';
 import { cn } from '@/lib/cn';
@@ -38,10 +38,12 @@ export function NewTaskForm({ patients, selectedDate, isToday, onCreate, onCreat
     const [isSaving, setIsSaving] = useState(false);
     /** Task waiting for the user to confirm a date other than today. */
     const [unconfirmed, setUnconfirmed] = useState<FormValues | null>(null);
-    const { register, handleSubmit, reset, formState: { errors } } = useForm<FormValues>({
+    const { register, handleSubmit, reset, control, formState: { errors } } = useForm<FormValues>({
         resolver: zodResolver(newTaskSchema),
         defaultValues: EMPTY_FORM,
     });
+    // Controlled: the list is empty while a day loads, and the browser would forget the choice.
+    const patientId = useWatch({ control, name: 'patientId' });
 
     const create = async (values: FormValues, date: Date) => {
         if (!patients.some((patient) => patient.id === values.patientId)) {
@@ -87,11 +89,12 @@ export function NewTaskForm({ patients, selectedDate, isToday, onCreate, onCreat
                     <select
                         id={`${id}-patient`}
                         {...register('patientId')}
+                        value={patientId}
                         className="w-full bg-gray-50 border border-gray-200 rounded-lg py-2.5 px-3 text-sm font-medium focus:ring-1 focus:ring-primary focus:border-primary outline-none cursor-pointer appearance-none hover:bg-gray-100 hover:border-gray-300 transition-colors"
                     >
                         <option value="">Seleccionar cama...</option>
-                        {patients.map(({ id: patientId, bedNumber, diagnosis }) => (
-                            <option key={patientId} value={patientId}>
+                        {patients.map(({ id: bedId, bedNumber, diagnosis }) => (
+                            <option key={bedId} value={bedId}>
                                 Cama {bedNumber} – {diagnosis || 'Sin diagnóstico'}
                             </option>
                         ))}

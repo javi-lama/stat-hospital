@@ -9,7 +9,8 @@ import { EMPTY_TRACKING, useEvosBh } from './useEvosBh';
 
 export function EvosBhTracker() {
     const { ward, selectedDate, census } = useWorkspace();
-    const { tracking, hasFailed, connection, reload, setField } = useEvosBh(ward.id, formatDateForDB(selectedDate));
+    const day = formatDateForDB(selectedDate);
+    const { tracking, hasFailed, connection, reload, setField } = useEvosBh(ward.id, day);
     const { patients } = census;
 
     const count = (field: 'bhDone' | 'evosDone') =>
@@ -20,7 +21,7 @@ export function EvosBhTracker() {
             isLoaded={tracking !== undefined && census.isLoaded}
             hasFailed={hasFailed || census.hasFailed}
             connection={connection}
-            onRetry={async () => {
+            onReload={async () => {
                 await Promise.all([reload(), census.reload()]);
             }}
             loadingText="Cargando EVOS & BH..."
@@ -56,7 +57,7 @@ export function EvosBhTracker() {
 
                     {patients.map(({ id, bedNumber, diagnosis }) => (
                         <TrackingRow
-                            key={id}
+                            key={`${day}|${id}`} // a draft never moves to another day
                             patientId={id}
                             bedNumber={bedNumber}
                             diagnosis={diagnosis}

@@ -7,7 +7,6 @@ import { Icon } from '@/ui/Icon';
 import { useEscape } from '@/ui/useEscape';
 import { DateNavigator } from './DateNavigator';
 import { HeaderBar } from './HeaderBar';
-import { PullToRefresh } from './PullToRefresh';
 import { SectionTabs } from './SectionTabs';
 import { useToday } from './useToday';
 import type { Workspace } from './useWorkspace';
@@ -23,7 +22,11 @@ export function WardWorkspace({ ward }: { ward: Ward }) {
     const isToday = day === today;
     const census = useCensus(ward.id, day);
     const isCensusScreen = useLocation().pathname === '/';
-    const moveDate = (days: number) => setSelectedDate((date) => addDays(date, days));
+    const moveDate = (days: number) => {
+        // iOS keeps the focus in the field: save what was typed under its own day.
+        if (document.activeElement instanceof HTMLInputElement) document.activeElement.blur();
+        setSelectedDate((date) => addDays(date, days));
+    };
     const closeDrawer = () => setIsDrawerOpen(false);
     useEscape(isDrawerOpen, closeDrawer);
 
@@ -40,14 +43,7 @@ export function WardWorkspace({ ward }: { ward: Ward }) {
             </div>
 
             <div className="flex flex-1 overflow-hidden relative bg-slate-50">
-                <PullToRefresh onRefresh={census.reload}>
-                    <Outlet context={workspace} />
-                    <footer className="py-6 mt-8 text-center">
-                        <p className="text-[10px] text-slate-400 font-light tracking-wider">
-                            STAT. © 2026 | Engineered for High-Performance Medicine by Divini Technologies
-                        </p>
-                    </footer>
-                </PullToRefresh>
+                <Outlet context={workspace} />
 
                 {isCensusScreen && (
                     <>

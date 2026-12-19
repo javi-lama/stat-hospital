@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { PullToRefresh } from '@/layout/PullToRefresh';
 import { Icon } from '@/ui/Icon';
 import type { Connection } from './useWardDay';
 
@@ -6,17 +7,32 @@ interface WardDayGateProps {
     isLoaded: boolean;
     hasFailed: boolean;
     connection: Connection;
-    onRetry: () => Promise<void>;
+    /** Reloads everything the screen shows. */
+    onReload: () => Promise<void>;
     loadingText: string;
     children: ReactNode;
 }
 
 const BANNER_CLASS = 'mb-4 flex flex-wrap items-center gap-2 px-4 py-2 rounded-lg border text-sm font-medium';
 
+/** Scroll area of a ward screen, refreshed by pulling down. */
+export function WardDayGate(props: WardDayGateProps) {
+    return (
+        <PullToRefresh onRefresh={props.onReload}>
+            <Content {...props} />
+            <footer className="py-6 mt-8 text-center">
+                <p className="text-[10px] text-slate-400 font-light tracking-wider">
+                    STAT. © 2026 | Engineered for High-Performance Medicine by Divini Technologies
+                </p>
+            </footer>
+        </PullToRefresh>
+    );
+}
+
 /** Shows the data only once it is loaded, and says so when it may be out of date. */
-export function WardDayGate({ isLoaded, hasFailed, connection, onRetry, loadingText, children }: WardDayGateProps) {
+function Content({ isLoaded, hasFailed, connection, onReload, loadingText, children }: WardDayGateProps) {
     const retryButton = (
-        <button type="button" onClick={() => void onRetry()} className="font-bold underline">Reintentar</button>
+        <button type="button" onClick={() => void onReload()} className="font-bold underline">Reintentar</button>
     );
 
     if (!isLoaded) {
