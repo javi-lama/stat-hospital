@@ -15,6 +15,122 @@ const MainLayout: React.FC = () => {
     // Tab State (React-controlled)
     const [activeTab, setActiveTab] = React.useState<'dashboard' | 'evos'>('dashboard');
 
+    // Pull-to-Refresh State
+    const [ptrDistance, setPtrDistance] = React.useState(0);
+    const [isRefreshing, setIsRefreshing] = React.useState(false);
+    const scrollContainerRef = React.useRef<HTMLElement>(null);
+
+    const PTR_MAX = 140;
+    const PTR_THRESHOLD = 90;
+
+    React.useEffect(() => {
+        const el = scrollContainerRef.current;
+        if (!el) return;
+
+        let startY = 0;
+        let isDragging = false;
+        let currentDist = 0;
+
+        const handleTouchStart = (e: TouchEvent) => {
+            // ONLY start pulling if we begin exactly at the top
+            if (el.scrollTop <= 0) {
+                startY = e.touches[0].clientY;
+                isDragging = true;
+            } else {
+                isDragging = false;
+            }
+        };
+
+        const handleTouchMove = (e: TouchEvent) => {
+            if (!isDragging) return;
+            const y = e.touches[0].clientY;
+            const dist = y - startY;
+
+            if (dist > 0 && el.scrollTop <= 0) {
+                if (e.cancelable) e.preventDefault();
+                // Intermediate friction (0.35) for balanced ergonomics
+                currentDist = Math.min(dist * 0.35, PTR_MAX);
+                setPtrDistance(currentDist);
+            } else {
+                currentDist = 0;
+                setPtrDistance(0);
+            }
+        };
+
+        const handleTouchEnd = () => {
+            if (!isDragging) return;
+            isDragging = false;
+            
+            if (currentDist >= PTR_THRESHOLD) {
+                setIsRefreshing(true);
+                setPtrDistance(PTR_THRESHOLD);
+                setTimeout(() => {
+                    window.location.reload();
+                }, 500);
+            } else {
+                setPtrDistance(0);
+                currentDist = 0;
+            }
+        };
+
+        let wheelDist = 0;
+        let wheelTimeout: ReturnType<typeof setTimeout>;
+        let isWheelSequenceActive = false;
+        let wheelSequenceStartedAtTop = false;
+
+        const handleWheel = (e: WheelEvent) => {
+            // Determine if this is a fresh scroll sequence
+            if (!isWheelSequenceActive) {
+                isWheelSequenceActive = true;
+                // We ONLY care if the sequence started when at the absolute top
+                wheelSequenceStartedAtTop = el.scrollTop <= 0;
+            }
+
+            // Only allow PTR accumulation if it started at the top AND we are at the top
+            if (wheelSequenceStartedAtTop && el.scrollTop <= 0 && e.deltaY < 0) {
+                if (e.cancelable) e.preventDefault();
+                
+                // Add friction and accumulate
+                wheelDist += Math.abs(e.deltaY) * 0.35;
+                currentDist = Math.min(wheelDist, PTR_MAX);
+                setPtrDistance(currentDist);
+            } else {
+                wheelDist = 0;
+                currentDist = 0;
+                setPtrDistance(0);
+            }
+
+            clearTimeout(wheelTimeout);
+            wheelTimeout = setTimeout(() => {
+                isWheelSequenceActive = false; // The sequence has naturally rested
+                
+                if (currentDist >= PTR_THRESHOLD) {
+                    setIsRefreshing(true);
+                    setPtrDistance(PTR_THRESHOLD);
+                    setTimeout(() => {
+                        window.location.reload();
+                    }, 500);
+                } else {
+                    setPtrDistance(0);
+                }
+                wheelDist = 0;
+                currentDist = 0;
+            }, 100); // 100ms pause identifies the end of a physical swipe
+        };
+
+        el.addEventListener('touchstart', handleTouchStart, { passive: true });
+        el.addEventListener('touchmove', handleTouchMove, { passive: false });
+        el.addEventListener('touchend', handleTouchEnd);
+        el.addEventListener('wheel', handleWheel, { passive: false });
+
+        return () => {
+            el.removeEventListener('touchstart', handleTouchStart);
+            el.removeEventListener('touchmove', handleTouchMove);
+            el.removeEventListener('touchend', handleTouchEnd);
+            el.removeEventListener('wheel', handleWheel);
+        };
+    }, []);
+
     // Mobile Tab Dropdown State
     const [isTabDropdownOpen, setIsTabDropdownOpen] = React.useState(false);
 
@@ -278,7 +394,30 @@ const MainLayout: React.FC = () => {
                 </div>
 
                 <div className="flex flex-1 overflow-hidden relative bg-[#F8FAFC]">
-                    <main className="flex-1 overflow-y-auto p-4 lg:p-6">
+                    {/* Pull-to-Refresh Indicator (Clinical Aesthetics) */}
+                    <div 
+                        className="absolute left-0 right-0 top-[-50px] flex justify-center z-30 pointer-events-none"
+                        style={{ 
+                            transform: `translateY(${isRefreshing ? PTR_THRESHOLD : ptrDistance}px)`,
+                            opacity: ptrDistance > 10 || isRefreshing ? 1 : 0,
+                            transition: isRefreshing || ptrDistance === 0 ? 'transform 0.3s ease-out, opacity 0.3s ease-out' : 'opacity 0.1s'
+                        }}
+                    >
+                        <div className={`
+                            flex items-center justify-center rounded-full bg-white shadow-[0_4px_12px_rgba(0,0,0,0.08)] border 
+                            ${ptrDistance >= PTR_THRESHOLD || isRefreshing ? 'border-primary text-primary' : 'border-slate-200 text-slate-400'}
+                            size-10
+                        `}>
+                            <span 
+                                className={`material-symbols-outlined text-[24px] ${isRefreshing ? 'animate-spin' : ''}`}
+                                style={!isRefreshing ? { transform: `rotate(${ptrDistance * 4}deg)` } : undefined}
+                            >
+                                sync
+                            </span>
+                        </div>
+                    </div>
+
+                    <main ref={scrollContainerRef as React.RefObject<HTMLElement>} className="flex-1 overflow-y-auto p-4 lg:p-6 relative z-0">
                         {/* Tab Content Rendering */}
                         {activeTab === 'dashboard' ? (
                             <Outlet context={{ patients, rawPatients, loading, error, refresh, selectedDate, setSelectedDate }} />

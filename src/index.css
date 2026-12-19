@@ -32,10 +32,12 @@
 @layer base {
   html {
     color-scheme: light only;
+    overscroll-behavior-y: none;
   }
   body {
     /* Using the new utility classes derived from variables */
     @apply bg-background-light text-text-main font-display antialiased;
+    overscroll-behavior-y: none;
   }
 }
 
