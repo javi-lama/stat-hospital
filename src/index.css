@@ -19,10 +19,8 @@
   --color-success-bg: #ecfdf5;
 
   --color-surface-light: #ffffff;
-  --color-surface-dark: #232629;
 
   --color-background-light: #f9fafb;
-  --color-background-dark: #1a1d21;
 
   --color-border-light: #e5e7eb;
 
@@ -42,16 +40,6 @@
 }
 
 @layer utilities {
-  /* Hide scrollbar for mobile tab overflow */
-  .scrollbar-hide::-webkit-scrollbar {
-    display: none;
-  }
-
-  .scrollbar-hide {
-    -ms-overflow-style: none; /* IE and Edge */
-    scrollbar-width: none; /* Firefox */
-  }
-
   @keyframes shake {
     0% {
       transform: rotate(0deg);
