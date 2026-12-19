@@ -20,7 +20,7 @@ export function EvosBhTracker() {
         <WardDayGate
             isLoaded={tracking !== undefined && census.isLoaded}
             hasFailed={hasFailed || census.hasFailed}
-            connection={connection}
+            connection={connection === 'offline' || census.connection === 'offline' ? 'offline' : connection}
             onReload={async () => {
                 await Promise.all([reload(), census.reload()]);
             }}

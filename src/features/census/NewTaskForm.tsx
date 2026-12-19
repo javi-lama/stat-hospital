@@ -31,21 +31,30 @@ interface NewTaskFormProps {
     /** Resolves to false when the task could not be saved. */
     onCreate: (task: NewTask) => Promise<boolean>;
     onCreated?: () => void;
+    /** Called when the user cancels (closes the drawer on mobile). */
+    onCancel?: () => void;
+    /** Moves the workspace back to today after choosing "Corregir a Hoy". */
+    onCorrectedToToday?: () => void;
 }
 
-export function NewTaskForm({ patients, selectedDate, isToday, onCreate, onCreated }: NewTaskFormProps) {
+export function NewTaskForm({
+    patients, selectedDate, isToday, onCreate, onCreated, onCancel, onCorrectedToToday,
+}: NewTaskFormProps) {
     const id = useId();
     const [isSaving, setIsSaving] = useState(false);
-    /** Task waiting for the user to confirm a date other than today. */
-    const [unconfirmed, setUnconfirmed] = useState<FormValues | null>(null);
+    /** Day (YYYY-MM-DD) for which the non-today confirmation banner is open. */
+    const [confirmingDay, setConfirmingDay] = useState<string | null>(null);
     const { register, handleSubmit, reset, control, formState: { errors } } = useForm<FormValues>({
         resolver: zodResolver(newTaskSchema),
         defaultValues: EMPTY_FORM,
     });
     // Controlled: the list is empty while a day loads, and the browser would forget the choice.
     const patientId = useWatch({ control, name: 'patientId' });
+    const selectedDay = formatDateForDB(selectedDate);
+    const isConfirmingDate = !isToday && confirmingDay === selectedDay;
 
-    const create = async (values: FormValues, date: Date) => {
+    const create = async (values: FormValues, date: Date, didCorrectToToday = false) => {
+        if (isSaving) return;
         if (!patients.some((patient) => patient.id === values.patientId)) {
             toast.error('Esa cama ya no está en este servicio');
             return;
@@ -54,15 +63,26 @@ export function NewTaskForm({ patients, selectedDate, isToday, onCreate, onCreat
         const isCreated = await onCreate({ ...values, dueDate: formatDateForDB(date) });
         setIsSaving(false);
         if (!isCreated) return; // keeps what was typed
-        setUnconfirmed(null);
+        setConfirmingDay(null);
         reset(EMPTY_FORM);
+        if (didCorrectToToday) onCorrectedToToday?.();
         onCreated?.();
     };
 
     const onSubmit = handleSubmit(async (values) => {
+        if (isSaving) return;
         if (isToday) await create(values, selectedDate);
-        else setUnconfirmed(values);
+        else setConfirmingDay(selectedDay);
     });
+
+    const confirmForToday = handleSubmit((values) => create(values, new Date(), true));
+    const confirmForSelectedDate = handleSubmit((values) => create(values, selectedDate));
+
+    const cancelForm = () => {
+        setConfirmingDay(null);
+        reset(EMPTY_FORM);
+        onCancel?.();
+    };
 
     return (
         <div className={cn('flex flex-col h-full', isToday ? 'bg-surface-light' : 'bg-gradient-to-b from-amber-50/80 to-amber-50/40')}>
@@ -143,7 +163,7 @@ export function NewTaskForm({ patients, selectedDate, isToday, onCreate, onCreat
                     {errors.description && <p role="alert" className="text-red-500 text-xs">{errors.description.message}</p>}
                 </div>
 
-                {unconfirmed && !isToday ? (
+                {isConfirmingDate ? (
                     <div role="alert" className="bg-amber-50 border border-amber-200 rounded-lg p-3">
                         <div className="flex items-start gap-2 mb-3">
                             <Icon name="warning" className="text-amber-600" />
@@ -156,7 +176,7 @@ export function NewTaskForm({ patients, selectedDate, isToday, onCreate, onCreat
                             <button
                                 type="button"
                                 disabled={isSaving}
-                                onClick={() => void create(unconfirmed, new Date())}
+                                onClick={() => void confirmForToday()}
                                 className="flex-1 bg-white border border-amber-300 shadow-sm text-xs font-bold text-amber-800 py-2 rounded hover:bg-amber-50 transition-colors disabled:opacity-50"
                             >
                                 Corregir a Hoy
@@ -164,7 +184,7 @@ export function NewTaskForm({ patients, selectedDate, isToday, onCreate, onCreat
                             <button
                                 type="button"
                                 disabled={isSaving}
-                                onClick={() => void create(unconfirmed, selectedDate)}
+                                onClick={() => void confirmForSelectedDate()}
                                 className="flex-1 bg-amber-600 hover:bg-amber-700 text-xs font-bold text-white py-2 rounded shadow-sm transition-colors disabled:opacity-50"
                             >
                                 Guardar en {formatDateForUI(selectedDate)}
@@ -172,7 +192,7 @@ export function NewTaskForm({ patients, selectedDate, isToday, onCreate, onCreat
                         </div>
                         <button
                             type="button"
-                            onClick={() => setUnconfirmed(null)}
+                            onClick={() => setConfirmingDay(null)}
                             className="w-full text-center text-[10px] text-gray-500 hover:text-gray-700 mt-2 underline"
                         >
                             Cancelar
@@ -182,7 +202,7 @@ export function NewTaskForm({ patients, selectedDate, isToday, onCreate, onCreat
                     <div className="flex items-center justify-between">
                         <button
                             type="button"
-                            onClick={() => reset(EMPTY_FORM)}
+                            onClick={cancelForm}
                             className="text-sm font-bold text-gray-500 hover:text-gray-900 px-4 py-2 transition-colors"
                         >
                             Cancelar

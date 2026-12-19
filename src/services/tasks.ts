@@ -1,4 +1,4 @@
-import { addDays, formatDateForDB } from '@/lib/dateUtils';
+import { formatDateForDB } from '@/lib/dateUtils';
 import { buildInitialSteps, parseSteps } from '@/lib/taskMeta';
 import type { Database, Json } from '@/types/database';
 import type { PatientTask, TaskStep, TaskType, Workflow } from '@/types/domain';
@@ -25,14 +25,15 @@ export const mapTaskRow = (row: TaskRow): PatientTask => {
     };
 };
 
-/** Active tasks of a ward on one day, oldest first. */
+/** Active tasks of active beds in a ward on one day, oldest first. */
 export const listTasks = async (wardId: string, dueDate: string, signal?: AbortSignal): Promise<PatientTask[]> => {
     let query = supabase
         .from('tasks')
-        .select(TASK_COLUMNS)
+        .select(`${TASK_COLUMNS}, patients!inner()`)
         .eq('ward_id', wardId)
         .eq('due_date', dueDate)
         .is('deleted_at', null)
+        .is('patients.deleted_at', null)
         .order('created_at');
     if (signal) query = query.abortSignal(signal);
 
@@ -102,27 +103,29 @@ export interface ClearedDay {
     count: number;
 }
 
-/** Soft-deletes a ward's day in one statement: all of it or nothing. */
+/** Soft-deletes active tasks of active beds for one ward and day in a single statement. */
 export const clearDay = async (wardId: string, dueDate: string): Promise<ClearedDay> => {
-    const deletedAt = new Date().toISOString();
-    const { count, error } = await supabase
-        .from('tasks')
-        .update({ deleted_at: deletedAt }, { count: 'exact' })
-        .eq('ward_id', wardId)
-        .eq('due_date', dueDate)
-        .is('deleted_at', null);
+    const { data, error } = await supabase.rpc('clear_ward_day', { p_ward_id: wardId, p_due_date: dueDate });
     if (error) throw error;
-    return { wardId, dueDate, deletedAt, count: count ?? 0 };
+    const row = data[0];
+    return {
+        wardId,
+        dueDate,
+        deletedAt: row?.deleted_at ?? new Date().toISOString(),
+        count: row?.cleared_count ?? 0,
+    };
 };
 
 export const restoreDay = async ({ wardId, dueDate, deletedAt }: ClearedDay): Promise<void> => {
-    const { error } = await supabase
+    const { data, error } = await supabase
         .from('tasks')
         .update({ deleted_at: null })
         .eq('ward_id', wardId)
         .eq('due_date', dueDate)
-        .eq('deleted_at', deletedAt);
+        .eq('deleted_at', deletedAt)
+        .select('id');
     if (error) throw error;
+    assertUpdated(data, 'restoreDay');
 };
 
 const taskKey = (task: PatientTask) => JSON.stringify([task.patientId, task.type, task.description]);
@@ -133,32 +136,18 @@ export const selectCarryOver = (previousDay: PatientTask[], targetDay: PatientTa
     return previousDay.filter((task) => !task.isCompleted && !existing.has(taskKey(task)));
 };
 
-/** Copies yesterday's pending tasks to the given day, keeping the steps already done. */
+/** Copies yesterday's pending tasks of active beds to the given day atomically on the server. */
 export const importPendingFromPreviousDay = async (
     wardId: string,
-    activePatientIds: string[],
     date: Date,
 ): Promise<{ imported: number; alreadyThere: number }> => {
-    const dueDate = formatDateForDB(date);
-    const [previousDay, targetDay] = await Promise.all([
-        listTasks(wardId, formatDateForDB(addDays(date, -1))),
-        listTasks(wardId, dueDate),
-    ]);
-
-    // Beds removed since yesterday keep their tasks, but nobody would see a copy.
-    const pending = previousDay.filter((task) => !task.isCompleted && activePatientIds.includes(task.patientId));
-    const toImport = selectCarryOver(pending, targetDay);
-    if (toImport.length > 0) {
-        const { error } = await supabase.from('tasks').insert(toImport.map((task) => ({
-            patient_id: task.patientId,
-            description: task.description,
-            type: task.type,
-            steps: toJson(task.steps),
-            due_date: dueDate,
-        })));
-        if (error) throw error;
-    }
-    return { imported: toImport.length, alreadyThere: pending.length - toImport.length };
+    const { data, error } = await supabase.rpc('import_pending_tasks', {
+        p_ward_id: wardId,
+        p_target_date: formatDateForDB(date),
+    });
+    if (error) throw error;
+    const row = data[0];
+    return { imported: row?.imported ?? 0, alreadyThere: row?.already_there ?? 0 };
 };
 
 function toJson(steps: TaskStep[]): Json {

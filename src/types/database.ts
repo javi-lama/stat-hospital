@@ -169,6 +169,16 @@ isOneToOne: false
                            },
 "check_task_health":
 { Args: Record<PropertyKey, never>; Returns: undefined
+                           },
+"clear_ward_day":
+{ Args: { "p_due_date": string,"p_ward_id": string }; Returns: {
+              "cleared_count": number,"deleted_at": string
+            }[]
+                           },
+"import_pending_tasks":
+{ Args: { "p_target_date": string,"p_ward_id": string }; Returns: {
+              "already_there": number,"imported": number
+            }[]
                            }
           }
           Enums: {

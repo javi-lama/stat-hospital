@@ -44,7 +44,7 @@ export function CensusStatsGrid({ patients }: { patients: CensusPatient[] }) {
                         className={progress.textClass}
                         trackClassName="text-gray-200"
                     >
-                        <Icon name="data_usage" className={cn(progress.textClass)} />
+                        <Icon name="data_usage" size={20} className={cn(progress.textClass)} />
                     </CircularProgress>
                 )}
             >

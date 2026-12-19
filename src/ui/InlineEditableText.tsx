@@ -52,6 +52,7 @@ export function InlineEditableText({
             <span className={cn('truncate', textClassName, !value && 'text-slate-400')}>{value || placeholder}</span>
             <Icon
                 name="edit"
+                size={16}
                 className="text-secondary opacity-0 group-hover/editable:opacity-100 group-focus-visible/editable:opacity-100 transition-opacity"
             />
         </button>

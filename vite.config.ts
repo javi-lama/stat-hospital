@@ -39,6 +39,8 @@ export default defineConfig(({ command, mode }) => {
           // shared, and patient data must not stay on disk nor be shown out of date.
           globPatterns: ['**/*.{js,css,html,svg}'],
           cleanupOutdatedCaches: true,
+          // Never hijack direct requests to static files, assets or the service worker itself.
+          navigateFallbackDenylist: [/^\/assets\//, /^\/[^/?]+\.[^/]+$/],
           runtimeCaching: [
             {
               urlPattern: /^https:\/\/fonts\.googleapis\.com\//,
