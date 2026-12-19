@@ -1,39 +1,28 @@
+// Clinical days are calendar days in local time. Never derive them from toISOString():
+// in Lima (UTC-5) that is already tomorrow from 19:00 on.
+
+/** YYYY-MM-DD in local time. */
 export const formatDateForDB = (date: Date): string => {
-    // Returns YYYY-MM-DD in local time
     const year = date.getFullYear();
     const month = String(date.getMonth() + 1).padStart(2, '0');
     const day = String(date.getDate()).padStart(2, '0');
     return `${year}-${month}-${day}`;
 };
 
-export const formatDateForUI = (date: Date): string => {
-    // Returns "Today, 1 Feb" or "Mon, 31 Jan"
-    const today = new Date();
-    const isToday =
-        date.getDate() === today.getDate() &&
-        date.getMonth() === today.getMonth() &&
-        date.getFullYear() === today.getFullYear();
-
-    const options: Intl.DateTimeFormatOptions = {
-        weekday: 'short',
-        day: 'numeric',
-        month: 'short'
-    };
-
-    const formatted = date.toLocaleDateString('es-ES', options); // e.g. "Mon, Feb 1" or "Mon, 1 Feb" depending on locale
-
-    if (isToday) {
-        // Replace Weekday with "Hoy" if it's today
-        // We can just append the date part
-        const dayMonth = date.toLocaleDateString('es-ES', { day: 'numeric', month: 'short' });
-        return `Hoy, ${dayMonth}`;
-    }
-
-    return formatted;
-};
-
 export const addDays = (date: Date, days: number): Date => {
     const result = new Date(date);
     result.setDate(result.getDate() + days);
     return result;
+};
+
+/** "19 dic" */
+export const formatDayMonth = (date: Date): string =>
+    date.toLocaleDateString('es-ES', { day: 'numeric', month: 'short' });
+
+/** "Hoy, 19 dic" or "vie, 18 dic" */
+export const formatDateForUI = (date: Date, today: string = formatDateForDB(new Date())): string => {
+    const prefix = formatDateForDB(date) === today
+        ? 'Hoy'
+        : date.toLocaleDateString('es-ES', { weekday: 'short' });
+    return `${prefix}, ${formatDayMonth(date)}`;
 };

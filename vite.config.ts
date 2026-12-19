@@ -15,6 +15,17 @@ export default defineConfig(({ command, mode }) => {
 
   return {
     plugins: [react(), tailwindcss()],
+    build: {
+      rollupOptions: {
+        output: {
+          // Libraries change far less than the app: after a deploy browsers reuse them from cache.
+          manualChunks: {
+            react: ['react', 'react-dom', 'react-dom/client', 'react-router-dom'],
+            supabase: ['@supabase/supabase-js'],
+          },
+        },
+      },
+    },
     resolve: {
       alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) },
     },

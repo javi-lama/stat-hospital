@@ -8,6 +8,10 @@ export default defineConfig({
   test: {
     include: ['src/**/*.test.ts'],
     // Same time zone as the hospital, so date tests cover the 19:00-23:59 shift.
-    env: { TZ: 'America/Lima' },
+    env: {
+      TZ: 'America/Lima',
+      VITE_SUPABASE_URL: 'http://localhost',
+      VITE_SUPABASE_ANON_KEY: 'test',
+    },
   },
 })
