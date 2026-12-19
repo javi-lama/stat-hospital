@@ -2,7 +2,7 @@
 
 
 
-![Version](https://img.shields.io/badge/version-v1.20-blue) ![Status](https://img.shields.io/badge/status-production-success) ![Tech Stack](https://img.shields.io/badge/tech-React%20%7C%20Supabase%20%7C%20Tailwind-blueviolet) ![PWA](https://img.shields.io/badge/PWA-Optimized-success) ![Localization](https://img.shields.io/badge/lang-ES_Medical-00C09E)
+![Version](https://img.shields.io/badge/version-v2.2-blue) ![Status](https://img.shields.io/badge/status-production-success) ![Tech Stack](https://img.shields.io/badge/tech-React%2019%20%7C%20Supabase%20%7C%20Tailwind%204-blueviolet) ![PWA](https://img.shields.io/badge/PWA-Optimized-success) ![Localization](https://img.shields.io/badge/lang-ES_Medical-00C09E)
 
 > **"La medicina ocurre en milisegundos. Tu software también debería hacerlo."**
 
@@ -16,7 +16,7 @@ La gestión de pacientes hospitalizados suele depender de sistemas analógicos y
 * Fricción y riesgo médico en la entrega de guardia.
 * Imposibilidad de auditar la ejecución de indicaciones en tiempo real.
 
-## ⚡ La Solución (v1.20)
+## ⚡ La Solución (v2.2)
 STAT. centraliza la sala en una interfaz colaborativa de latencia cero. Está construida bajo principios **Mobile-First** y **UI Defensiva**, diseñada para operar al pie de la cama o en la estación de enfermería bajo cualquier condición de red.
 
 ### ✨ Funcionalidades Principales & Características Técnicas
@@ -54,12 +54,15 @@ Construido para escalar en entornos hospitalarios de alta demanda:
 
 ---
 
-## 🚀 Roadmap: El Futuro de STAT.
+## 🚀 Estado y Roadmap de STAT.
 
-Nos encontramos en pleno desarrollo de la **v2.0**, transformando STAT. en un ecosistema Multi-Tenant (Multi-Servicio):
+Funcionalidades desplegadas en **v2.2**:
 
-- [🏃 En Progreso] **Arquitectura Multi-Tenant (RBAC):** Aislamiento de datos a nivel de base de datos (Row Level Security) y Estado Global para soportar múltiples pabellones (Ej: Medicina Interna, Cirugía General, etc.) simultáneamente.
-- [🏃 En Progreso] **Módulo EVOS & BH:** Matriz de seguimiento unificada para Balances Hídricos y Notas de Evolución diarias por paciente.
+- [✅ Activo] **Arquitectura Multi-Servicio:** Aislamiento por `ward_id` en consultas, mutaciones y canales Realtime para operar múltiples pabellones (Ej: Medicina Interna, Cirugía General) de forma independiente.
+- [✅ Activo] **Módulo EVOS & BH:** Matriz de seguimiento diario en tiempo real para Balances Hídricos, Notas de Evolución y médico encargado por cama.
+
+Próximos módulos en desarrollo:
+
 - [🏃 En Progreso] **Patient Deep Dive:** Vista longitudinal individualizada (Línea de tiempo clínica y archivos adjuntos).
 - [🏃 En Progreso] **POCUS Integration:** Módulo para documentar y asociar hallazgos ecográficos *Point-of-Care* directamente a la cama del paciente.
 - [🏃 En Progreso] **Clinical Intelligence:** Dashboards analíticos para Jefaturas de Servicio (Métricas de estancia y eficiencia de resolución).

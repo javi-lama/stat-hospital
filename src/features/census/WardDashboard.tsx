@@ -15,6 +15,13 @@ export function WardDashboard() {
     const [isConfigMode, setIsConfigMode] = useState(false);
     const [isAddingBed, setIsAddingBed] = useState(false);
 
+    const toggleConfigMode = () => {
+        if (isConfigMode && document.activeElement instanceof HTMLInputElement) {
+            document.activeElement.blur();
+        }
+        setIsConfigMode(!isConfigMode);
+    };
+
     const addBed = async () => {
         setIsAddingBed(true);
         await actions.addBed(nextBedNumber(patients));
@@ -34,7 +41,7 @@ export function WardDashboard() {
                 workspace={workspace}
                 filters={filters}
                 isConfigMode={isConfigMode}
-                onToggleConfigMode={() => setIsConfigMode(!isConfigMode)}
+                onToggleConfigMode={toggleConfigMode}
             />
 
             <div className="grid grid-cols-1 md:grid-cols-2 2xl:grid-cols-3 gap-6 pb-20 p-1">

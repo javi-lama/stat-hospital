@@ -30,7 +30,6 @@ import {
     removeTask,
     setStep,
     upsertTask,
-    type PendingStep,
     type PendingSteps,
 } from './censusReducers';
 
@@ -56,7 +55,10 @@ const attempt = async <T>(write: () => Promise<T>, errorMessage: string): Promis
  * Actions show their result at once and undo exactly their own change if the server refuses it.
  */
 export function useCensus(wardId: string, date: string) {
-    const pending = useRef(new Map<string, PendingStep>());
+    /** Desired unconfirmed step values by task id -> step index -> value. */
+    const pending = useRef(new Map<string, Map<number, boolean>>());
+    /** Last confirmed step values for tasks whose save loop is currently running. */
+    const confirmedInFlight = useRef(new Map<string, Map<number, boolean>>());
 
     const load = useCallback(async (ward: string, day: string, signal: AbortSignal) => {
         const patients = await getWardCensus(ward, day, signal);
@@ -85,21 +87,59 @@ export function useCensus(wardId: string, date: string) {
     const toggleStep = useCallback(async (task: PatientTask, index: number) => {
         const step = task.steps[index];
         if (!step) return;
-        if (pending.current.has(task.id)) {
-            toast.info('La tarea se está guardando, espera un momento…');
-            return;
-        }
-        const value = !step.value;
-        pending.current.set(task.id, { index, value });
-        update((patients) => patchTask(patients, task.id, (t) => setStep(t, index, value)));
 
-        const saved = await attempt(
-            () => updateTaskSteps(task.id, setStep(task, index, value).steps),
-            'Sin conexión: el cambio no se guardó',
-        );
-        pending.current.delete(task.id);
-        if (saved) showTask(saved);
-        else update((patients) => patchTask(patients, task.id, (t) => setStep(t, index, !value)));
+        let taskPending = pending.current.get(task.id);
+        if (!taskPending) {
+            taskPending = new Map();
+            pending.current.set(task.id, taskPending);
+        }
+        let confirmed = confirmedInFlight.current.get(task.id);
+        const isAlreadySaving = confirmed !== undefined;
+        if (!confirmed) {
+            confirmed = new Map();
+            confirmedInFlight.current.set(task.id, confirmed);
+        }
+
+        const currentValue = taskPending.get(index) ?? step.value;
+        if (!confirmed.has(index)) confirmed.set(index, step.value);
+        const nextValue = !currentValue;
+        taskPending.set(index, nextValue);
+        update((patients) => patchTask(patients, task.id, (t) => setStep(t, index, nextValue)));
+        if (isAlreadySaving) return; // the save in flight will pick up the coalesced steps
+
+        let baseTask = task;
+        try {
+            while (taskPending.size > 0) {
+                const batch = new Map(taskPending);
+                let candidate = baseTask;
+                for (const [stepIdx, val] of batch) candidate = setStep(candidate, stepIdx, val);
+
+                baseTask = await updateTaskSteps(task.id, candidate.steps);
+                for (const [stepIdx, val] of batch) {
+                    confirmed.set(stepIdx, val);
+                    if (taskPending.get(stepIdx) === val) taskPending.delete(stepIdx);
+                }
+            }
+            pending.current.delete(task.id);
+            confirmedInFlight.current.delete(task.id);
+            showTask(baseTask);
+        } catch (error) {
+            console.error('Sin conexión: el cambio no se guardó', error);
+            toast.error('Sin conexión: el cambio no se guardó');
+            const rollback = new Map(
+                [...taskPending.keys()].flatMap((stepIdx) => {
+                    const prev = confirmed.get(stepIdx);
+                    return prev !== undefined ? [[stepIdx, prev] as const] : [];
+                }),
+            );
+            pending.current.delete(task.id);
+            confirmedInFlight.current.delete(task.id);
+            update((patients) => patchTask(patients, task.id, (t) => {
+                let reverted = t;
+                for (const [stepIdx, val] of rollback) reverted = setStep(reverted, stepIdx, val);
+                return reverted;
+            }));
+        }
     }, [update, showTask]);
 
     const addTask = useCallback(async (task: NewTask) => {
@@ -141,15 +181,19 @@ export function useCensus(wardId: string, date: string) {
         const cleared = await attempt(() => clearDay(wardId, date), 'Error al borrar las tareas');
         await reload();
         if (!cleared) return;
+        if (cleared.count === 0) {
+            toast.info('No había tareas activas para borrar');
+            return;
+        }
         undoToast(`Tareas borradas: ${cleared.count}`, async () => {
             await attempt(() => restoreDay(cleared), 'Error al restaurar las tareas');
             await reload();
         });
     }, [wardId, date, reload]);
 
-    const importPending = useCallback(async (selectedDate: Date, activePatientIds: string[]) => {
+    const importPending = useCallback(async (selectedDate: Date) => {
         const result = await attempt(
-            () => importPendingFromPreviousDay(wardId, activePatientIds, selectedDate),
+            () => importPendingFromPreviousDay(wardId, selectedDate),
             'Error al importar tareas',
         );
         if (!result) return;
@@ -170,7 +214,7 @@ export function useCensus(wardId: string, date: string) {
             await save(patient.id, value);
             return true;
         }, field === 'bedNumber' ? 'Error al actualizar el número de cama' : 'Error al actualizar el diagnóstico');
-        if (!ok) update((patients) => patchPatient(patients, patient.id, { [field]: patient[field] }));
+        if (!ok) update((patients) => patchPatient(patients, patient.id, { [field]: patient[field] }, { [field]: value }));
         else if (field === 'bedNumber') await reload(); // beds are sorted by number
     }, [update, reload]);
 

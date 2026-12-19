@@ -59,7 +59,7 @@ export const TaskRow = memo(function TaskRow({ task, actions, isConfigMode }: Ta
                             step.value ? 'border-primary bg-primary' : 'border-gray-300 hover:border-primary bg-white',
                         )}
                     >
-                        {step.value && <Icon name="check" className="text-white" />}
+                        {step.value && <Icon name="check" size={12} className="text-white" />}
                     </button>
                 ))}
             </div>

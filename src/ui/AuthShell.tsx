@@ -25,7 +25,7 @@ export function AuthShell({ children, footer }: { children: ReactNode; footer?: 
                 <footer className="mt-8 flex flex-col items-center gap-4">
                     {footer}
                     <p className="flex items-center gap-2 px-6 py-2 bg-slate-100/50 rounded-full text-[11px] text-slate-500">
-                        <Icon name="verified_user" className="text-emerald-500" />
+                        <Icon name="verified_user" size={16} className="text-emerald-500" />
                         Conexión cifrada (TLS)
                     </p>
                 </footer>

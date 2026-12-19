@@ -40,16 +40,19 @@ export function PullToRefresh({ onRefresh, children }: { onRefresh: () => Promis
 
         const release = async () => {
             if (distance < THRESHOLD) {
-                moveTo(0, true);
+                if (distance > 0) moveTo(0, true);
                 return;
             }
             isRefreshing = true;
             moveTo(THRESHOLD, true);
             icon.classList.add('animate-spin');
-            await Promise.all([refresh(), wait(MIN_SPIN_MS)]);
-            icon.classList.remove('animate-spin');
-            moveTo(0, true);
-            isRefreshing = false;
+            try {
+                await Promise.all([refresh(), wait(MIN_SPIN_MS)]);
+            } finally {
+                icon.classList.remove('animate-spin');
+                moveTo(0, true);
+                isRefreshing = false;
+            }
         };
 
         // Touch
@@ -65,7 +68,7 @@ export function PullToRefresh({ onRefresh, children }: { onRefresh: () => Promis
             if (pulled > 0 && scroller.scrollTop <= 0) {
                 if (event.cancelable) event.preventDefault();
                 moveTo(pulled * FRICTION, false);
-            } else {
+            } else if (distance > 0) {
                 moveTo(0, false);
             }
         };
@@ -75,16 +78,17 @@ export function PullToRefresh({ onRefresh, children }: { onRefresh: () => Promis
             void release();
         };
 
-        // Trackpad: only swipes that begin at the top count, not the momentum of a long scroll.
+        // Trackpad: only vertical swipes that begin at the top count, never pinch-zoom or momentum.
         let wheelTimer: ReturnType<typeof setTimeout> | undefined;
         let hasStartedAtTop = false;
         const handleWheel = (event: WheelEvent) => {
-            if (isRefreshing) return;
+            if (isRefreshing || event.ctrlKey || event.metaKey) return;
+            if (distance === 0 && Math.abs(event.deltaX) > Math.abs(event.deltaY)) return;
             if (wheelTimer === undefined) hasStartedAtTop = scroller.scrollTop <= 0;
             clearTimeout(wheelTimer);
             wheelTimer = setTimeout(() => {
                 wheelTimer = undefined;
-                void release();
+                if (distance > 0) void release();
             }, WHEEL_END_MS);
 
             if (hasStartedAtTop && scroller.scrollTop <= 0 && event.deltaY < 0) {

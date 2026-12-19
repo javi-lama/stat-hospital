@@ -38,4 +38,15 @@ describe('generateHandoffText', () => {
         });
         expect(generateHandoffText([makePatient({ tasks: [task] })], 'missing')).toContain('Sin pasos');
     });
+
+    it('returns an empty string in missing mode when every task is already completed or census is empty', () => {
+        const allDone = [
+            makePatient({
+                bedNumber: '87',
+                tasks: [makeTask({ isCompleted: true, steps: [done, done, done] })],
+            }),
+        ];
+        expect(generateHandoffText(allDone, 'missing')).toBe('');
+        expect(generateHandoffText([], 'all')).toBe('');
+    });
 });

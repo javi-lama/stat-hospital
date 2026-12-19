@@ -11,6 +11,7 @@ export const watchForUpdates = () => {
     const update = registerSW({
         onNeedRefresh: () => {
             toast.info('Hay una versión nueva de STAT.', {
+                id: 'pwa-update',
                 duration: Infinity,
                 action: { label: 'ACTUALIZAR', onClick: () => void update(true) },
             });

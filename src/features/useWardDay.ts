@@ -37,6 +37,8 @@ export function useWardDay<T>({ name, wardId, date, load, tables, onRow }: WardD
     const [connection, setConnection] = useState<Connection>('connecting');
     const request = useRef<AbortController | null>(null);
     const dateOnScreen = useRef(date);
+    /** True once the live channel drops, so only a reconnection triggers an extra catch-up load. */
+    const hasDisconnected = useRef(false);
     /** Counts changes, to notice the ones that happen while a request is in flight. */
     const revision = useRef(0);
 
@@ -59,8 +61,8 @@ export function useWardDay<T>({ name, wardId, date, load, tables, onRow }: WardD
                 const startedAt = revision.current;
                 const data = await load(wardId, date, controller.signal);
                 if (controller.signal.aborted) return;
-                // The response may miss a change made meanwhile: do not overwrite it, ask again.
-                const isOutdated = revision.current !== startedAt && attempt < MAX_ATTEMPTS;
+                // The response may miss a change made meanwhile: never overwrite newer data on screen.
+                const isOutdated = revision.current !== startedAt;
                 setDays((prev) => (isOutdated && prev.has(date) ? prev : new Map(prev).set(date, data)));
                 setFailedDate(null);
                 if (!isOutdated) return;
@@ -83,8 +85,13 @@ export function useWardDay<T>({ name, wardId, date, load, tables, onRow }: WardD
     const handleRow = useEffectEvent((change: WardRow) => onRow(change, { update, reload }));
     const handleStatus = useEffectEvent((isLive: boolean) => {
         setConnection(isLive ? 'live' : 'offline');
-        if (!isLive) return;
-        // Catch up with whatever happened before connecting or while disconnected.
+        if (!isLive) {
+            hasDisconnected.current = true;
+            return;
+        }
+        if (!hasDisconnected.current && failedDate === null) return;
+        hasDisconnected.current = false;
+        // Catch up with whatever happened while disconnected.
         if (request.current) revision.current += 1;
         else void reload();
     });

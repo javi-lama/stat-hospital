@@ -21,12 +21,12 @@ export function TrackingStatCard({ name, title, doneLabel, icon, done, total }: 
 
     return (
         <section aria-label={title} className="bg-white rounded-xl shadow-sm border border-border-light p-3 xl:p-6">
-            <div className="flex items-center gap-3 xl:hidden">
-                <CircularProgress percentage={percentage} size={56} strokeWidth={6}>
-                    <span className="text-sm font-bold text-slate-800">{percentage}%</span>
+            <div className="flex items-center gap-2.5 xl:hidden">
+                <CircularProgress percentage={percentage} size={48} strokeWidth={5}>
+                    <span className="text-xs font-bold text-slate-800">{percentage}%</span>
                 </CircularProgress>
                 <div className="min-w-0">
-                    <p className="text-xs font-bold text-slate-700 uppercase truncate">{name}</p>
+                    <p className="text-[11px] sm:text-xs font-bold text-slate-700 uppercase truncate">{name}</p>
                     <p className="text-[10px] text-slate-400">{done}/{total} {doneLabel}</p>
                 </div>
             </div>

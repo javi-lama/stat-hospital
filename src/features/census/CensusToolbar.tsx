@@ -41,13 +41,18 @@ export function CensusToolbar({ workspace, filters, isConfigMode, onToggleConfig
 
     const importPending = async () => {
         setIsImporting(true);
-        await actions.importPending(selectedDate, patients.map((patient) => patient.id));
+        await actions.importPending(selectedDate);
         setIsImporting(false);
     };
 
     const copyHandoff = async (mode: HandoffMode) => {
+        const text = generateHandoffText(patients, mode);
+        if (!text) {
+            toast.info('No hay tareas pendientes para entregar');
+            return;
+        }
         try {
-            await navigator.clipboard.writeText(generateHandoffText(patients, mode));
+            await navigator.clipboard.writeText(text);
             toast.success('Entrega copiada al portapapeles');
         } catch (error) {
             console.error('[handoff] copy failed:', error);
