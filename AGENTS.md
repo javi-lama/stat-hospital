@@ -48,7 +48,7 @@ npm run db:types    # regenerate src/types/database.ts after a migration
 
 - All visible text is in Spanish, written in the component. Code and comments are in English.
 - Use the `@theme` colors of `src/index.css` (`primary`, `muted`, `fill`…), not hex values nor Tailwind palettes. Every color needs a night value in the same file, with text contrast of at least 4.5:1 in both.
-- Amber means "not today" or "offline"; red means an error or deleting. Nothing else uses them.
+- Amber means "not today" or "offline"; red means an error or deleting. Nothing else uses them, except the progress bar of the day (`--color-progress-*`, red to green).
 - Build panels with `Sheet` and menus with `DropdownMenu`: a bottom sheet on phones, a panel next to its button on wider screens.
 - Toasts stay behind an open `Sheet` or dialog. Show the errors of a form inside it.
 - Motion explains a change; it never decorates. Use the `animate-*` tokens, and `src/lib/spring.ts` for what follows a finger. Every animation needs its reduced-motion version. Switching screens and ticking steps never move content.
