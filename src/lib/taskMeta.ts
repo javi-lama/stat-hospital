@@ -4,6 +4,8 @@ import type { IconName } from '@/ui/iconNames';
 interface TaskMeta {
     label: string;
     icon: IconName;
+    /** CSS color. Set it as --tone on an element, and use `text-(--tone)` inside. */
+    tone: string;
     /** Used in the handoff text, pasted into chat apps. */
     emoji: string;
     /** Order inside a bed in the handoff text. */
@@ -11,13 +13,13 @@ interface TaskMeta {
 }
 
 export const TASK_META: Record<TaskType, TaskMeta> = {
-    lab: { label: 'Lab', icon: 'science', emoji: '🧪', priority: 1 },
-    imaging: { label: 'Imagen', icon: 'radiology', emoji: '🩻', priority: 2 },
-    consult: { label: 'Consulta', icon: 'stethoscope', emoji: '🩺', priority: 3 },
-    paperwork: { label: 'Papeleo', icon: 'description', emoji: '📋', priority: 4 },
-    procedure: { label: 'Procedimiento', icon: 'healing', emoji: '🩹', priority: 5 },
-    supervision: { label: 'Supervisión', icon: 'visibility', emoji: '👁️', priority: 6 },
-    admin: { label: 'Administrativo', icon: 'assignment', emoji: '📝', priority: 7 },
+    lab: { label: 'Laboratorio', icon: 'science', tone: 'var(--color-lab)', emoji: '🧪', priority: 1 },
+    imaging: { label: 'Imagen', icon: 'radiology', tone: 'var(--color-imaging)', emoji: '🩻', priority: 2 },
+    consult: { label: 'Consulta', icon: 'stethoscope', tone: 'var(--color-consult)', emoji: '🩺', priority: 3 },
+    paperwork: { label: 'Papeleo', icon: 'description', tone: 'var(--color-paperwork)', emoji: '📋', priority: 4 },
+    procedure: { label: 'Procedimiento', icon: 'healing', tone: 'var(--color-procedure)', emoji: '🩹', priority: 5 },
+    supervision: { label: 'Supervisión', icon: 'visibility', tone: 'var(--color-supervision)', emoji: '👁️', priority: 6 },
+    admin: { label: 'Administrativo', icon: 'assignment', tone: 'var(--color-admin)', emoji: '📝', priority: 7 },
 };
 
 const WORKFLOW_STEPS: Record<Workflow, string[]> = {
@@ -43,4 +45,15 @@ export const parseSteps = (raw: unknown, isCompleted: boolean): TaskStep[] => {
     const steps = Array.isArray(raw) ? raw.filter(isStep) : [];
     if (steps.length === 0) return [{ label: 'Hecho', value: isCompleted }];
     return steps.map(({ label, value }) => ({ label: LEGACY_STEP_LABELS[label] ?? label, value: Boolean(value) }));
+};
+
+/** What is left to do, in words: "Ordenado, falta hacer". */
+export const taskStatusText = (steps: TaskStep[]): string => {
+    const missing = steps.findIndex((step) => !step.value);
+    if (missing === -1) return 'Completa';
+    if (steps.length === 1) return 'Pendiente';
+    const isClinical = steps.length === WORKFLOW_STEPS.clinical.length
+        && steps.every((step, i) => step.label === WORKFLOW_STEPS.clinical[i]);
+    if (!isClinical) return `Falta: ${steps[missing]?.label}`;
+    return ['Falta ordenar', 'Ordenado, falta hacer', 'Hecho, falta revisar'][missing] ?? 'Pendiente';
 };

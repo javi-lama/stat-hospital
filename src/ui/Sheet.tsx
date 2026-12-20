@@ -144,7 +144,8 @@ export function Sheet({ title, subtitle, anchor, isMenu = false, onClose, childr
             }}
             // Some browsers close on a second Escape without asking.
             onClose={(event) => !event.currentTarget.open && onClose()}
-            className="group/sheet fixed inset-0 m-0 size-full max-h-none max-w-none overflow-hidden bg-transparent text-ink backdrop:bg-transparent"
+            // Clip, not hidden: focusing the panel must not scroll to what is below the screen.
+            className="group/sheet fixed inset-0 m-0 size-full max-h-none max-w-none overflow-clip bg-transparent text-ink backdrop:bg-transparent"
         >
             <div ref={scrimRef} onClick={() => close()} className="absolute inset-0 bg-scrim sm:bg-transparent" />
             <div

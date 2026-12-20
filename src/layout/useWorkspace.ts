@@ -8,6 +8,8 @@ export interface Workspace {
     selectedDate: Date;
     isToday: boolean;
     census: Census;
+    /** Opens the new-task sheet next to the given control, with that bed chosen. Stable. */
+    openNewTask: (anchor: DOMRect, patientId?: string) => void;
 }
 
 export const useWorkspace = () => useOutletContext<Workspace>();

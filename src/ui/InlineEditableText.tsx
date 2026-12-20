@@ -11,13 +11,13 @@ interface InlineEditableTextProps {
     /** Shows the field at all times, boxed, instead of after a click. */
     isAlwaysEditing: boolean;
     placeholder?: string;
-    textClassName?: string;
-    inputClassName?: string;
+    /** For the text and the field: size, weight and color. */
+    className?: string;
 }
 
 /** Text that turns into a field when clicked. */
 export function InlineEditableText({
-    value, label, onSave, isRequired, isAlwaysEditing, placeholder, textClassName, inputClassName,
+    value, label, onSave, isRequired, isAlwaysEditing, placeholder, className,
 }: InlineEditableTextProps) {
     const [isEditing, setIsEditing] = useState(false);
 
@@ -32,11 +32,9 @@ export function InlineEditableText({
                 autoFocus={isEditing}
                 placeholder={placeholder}
                 className={cn(
-                    'font-bold text-text-main focus:outline-none transition-all',
-                    isAlwaysEditing
-                        ? 'bg-white border rounded px-2 py-1 border-primary/50 shadow-sm'
-                        : 'bg-transparent border-b border-primary',
-                    inputClassName,
+                    'w-full rounded-[10px] bg-fill placeholder:text-muted',
+                    isAlwaysEditing ? 'px-3 py-2' : '-mx-1.5 px-1.5',
+                    className,
                 )}
             />
         );
@@ -47,13 +45,13 @@ export function InlineEditableText({
             type="button"
             aria-label={`${label}: ${value || placeholder}. Editar`}
             onClick={() => setIsEditing(true)}
-            className="flex items-center gap-2 max-w-full text-left cursor-pointer group/editable"
+            className="group/editable flex max-w-full items-center gap-1.5 text-left"
         >
-            <span className={cn('truncate', textClassName, !value && 'text-slate-400')}>{value || placeholder}</span>
+            <span className={cn('truncate', className)}>{value || placeholder}</span>
             <Icon
                 name="edit"
                 size={16}
-                className="text-secondary opacity-0 group-hover/editable:opacity-100 group-focus-visible/editable:opacity-100 transition-opacity"
+                className="text-muted opacity-0 transition-opacity group-hover/editable:opacity-100 group-focus-visible/editable:opacity-100"
             />
         </button>
     );

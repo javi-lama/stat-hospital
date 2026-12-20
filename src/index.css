@@ -31,15 +31,6 @@
   --color-danger-soft: rgb(198 47 43 / 0.1);
   --color-on-danger: #ffffff;
 
-  /* Task types */
-  --color-lab: #177391;
-  --color-imaging: #5554c9;
-  --color-consult: #1c7f43;
-  --color-paperwork: #7b6145;
-  --color-procedure: #b4530b;
-  --color-supervision: #a3356f;
-  --color-admin: #56656b;
-
   --shadow-card: 0 1px 2px rgb(15 24 27 / 0.05), 0 4px 14px rgb(15 24 27 / 0.05);
   --shadow-float: 0 2px 6px rgb(15 24 27 / 0.08), 0 18px 50px rgb(15 24 27 / 0.2);
 
@@ -74,6 +65,17 @@
   --color-background-light: #f1f3f4;
   --color-border-light: #e5e7eb;
   --color-text-main: #0f181b;
+}
+
+/* Task types. Static: they are chosen at run time, through TASK_META. */
+@theme static {
+  --color-lab: #177391;
+  --color-imaging: #5554c9;
+  --color-consult: #1c7f43;
+  --color-paperwork: #7b6145;
+  --color-procedure: #b4530b;
+  --color-supervision: #a3356f;
+  --color-admin: #56656b;
 }
 
 /* Feedback on press, before the finger lifts. */
@@ -117,6 +119,22 @@
   button:not(:disabled) {
     cursor: pointer;
   }
+}
+
+/* Toasts. Two attributes: sonner's own rules have one more than a class. */
+[data-sonner-toaster][data-sonner-theme] {
+  --normal-bg: var(--color-raised);
+  --normal-border: var(--color-separator);
+  --normal-text: var(--color-ink);
+  --border-radius: 16px;
+  font-family: inherit;
+}
+[data-sonner-toaster] [data-sonner-toast][data-styled] [data-button] {
+  height: 2.25rem;
+  padding-inline: 0.875rem;
+  border-radius: 99px;
+  background: var(--color-primary);
+  color: var(--color-on-primary);
 }
 
 @media (prefers-contrast: more) {
