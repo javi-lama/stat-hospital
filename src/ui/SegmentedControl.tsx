@@ -8,7 +8,7 @@ export function SegmentThumb({ index, count, className }: { index: number; count
             aria-hidden="true"
             style={{ width: `calc((100% - 6px) / ${count})`, transform: `translateX(${index * 100}%)` }}
             className={cn(
-                'absolute inset-y-[3px] left-[3px] bg-raised shadow-sm transition-transform duration-250 ease-out motion-reduce:transition-none',
+                'absolute inset-y-[3px] left-[3px] bg-thumb shadow-sm transition-transform duration-250 ease-out motion-reduce:transition-none',
                 className,
             )}
         />

@@ -36,7 +36,7 @@ function CheckButton({ isDone, icon, name, bedNumber, onToggle }: CheckButtonPro
             onClick={onToggle}
             className={cn(
                 'press flex min-h-11 items-center justify-center gap-2 rounded-[13px] font-semibold max-sm:row-span-2 max-sm:min-h-12 lg:justify-start lg:px-3',
-                isDone ? 'bg-primary text-on-primary' : 'bg-fill text-muted hover:bg-fill-strong',
+                isDone ? 'bg-primary text-on-primary' : 'bg-fill text-muted hover:bg-fill-strong hover:text-ink',
             )}
         >
             <span className="grid place-items-center *:col-start-1 *:row-start-1 *:transition *:duration-160 *:ease-out motion-reduce:*:transition-opacity">
