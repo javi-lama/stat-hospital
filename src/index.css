@@ -1,67 +1,150 @@
 @import "tailwindcss";
 
-/* Force light color scheme - prevent browser dark mode injection */
-:root {
-  color-scheme: light only;
+@theme {
+  /* The font of each device: San Francisco on Apple, Segoe UI on Windows, Roboto on Android. */
+  --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI Variable Text", "Segoe UI", Roboto, system-ui, sans-serif;
+
+  /* Surfaces */
+  --color-background: #f1f3f4;
+  --color-card: #ffffff;
+  /* Above cards: sheets, menus and the thumb of a segmented control. */
+  --color-raised: #ffffff;
+  --color-glass: rgb(247 249 250 / 0.76);
+  --color-scrim: rgb(6 14 17 / 0.4);
+  --color-fill: rgb(96 116 124 / 0.13);
+  --color-fill-strong: rgb(96 116 124 / 0.24);
+  --color-separator: rgb(15 24 27 / 0.1);
+
+  /* Text */
+  --color-ink: #0f181b;
+  --color-muted: #536064;
+
+  /* Meaning. Amber is only for "not today" and "offline"; red only for errors and deleting. */
+  --color-primary: #177391;
+  --color-primary-soft: rgb(23 115 145 / 0.11);
+  --color-on-primary: #ffffff;
+  --color-success: #1c7f43;
+  --color-on-success: #ffffff;
+  --color-warning: #8a5200;
+  --color-warning-soft: #fff1d6;
+  --color-danger: #c62f2b;
+  --color-danger-soft: rgb(198 47 43 / 0.1);
+  --color-on-danger: #ffffff;
+
+  /* Task types */
+  --color-lab: #177391;
+  --color-imaging: #5554c9;
+  --color-consult: #1c7f43;
+  --color-paperwork: #7b6145;
+  --color-procedure: #b4530b;
+  --color-supervision: #a3356f;
+  --color-admin: #56656b;
+
+  --shadow-card: 0 1px 2px rgb(15 24 27 / 0.05), 0 4px 14px rgb(15 24 27 / 0.05);
+  --shadow-float: 0 2px 6px rgb(15 24 27 / 0.08), 0 18px 50px rgb(15 24 27 / 0.2);
+
+  /* Motion */
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --animate-fade: fade 180ms var(--ease-out);
+  --animate-fade-out: fade 140ms var(--ease-out) reverse forwards;
+  --animate-panel: panel 200ms var(--ease-out);
+  --animate-panel-out: panel 140ms var(--ease-out) reverse forwards;
+  --animate-enter: enter 280ms var(--ease-out);
+  --animate-wash: wash 1600ms ease-out forwards;
+
+  @keyframes fade {
+    from { opacity: 0; }
+  }
+  @keyframes panel {
+    from { opacity: 0; transform: scale(0.95); }
+  }
+  @keyframes enter {
+    from { opacity: 0; transform: translateY(-8px); }
+  }
+  @keyframes wash {
+    0%, 100% { opacity: 0; }
+    12%, 60% { opacity: 1; }
+  }
+
+  /* Colors of the previous design, until every screen has moved. */
+  --color-primary-hover: #206a82;
+  --color-secondary: #57818e;
+  --color-success-bg: #ecfdf5;
+  --color-surface-light: #ffffff;
+  --color-background-light: #f1f3f4;
+  --color-border-light: #e5e7eb;
+  --color-text-main: #0f181b;
 }
 
-@theme {
-  /* Fonts */
-  --font-display: 'Manrope', sans-serif;
+/* Feedback on press, before the finger lifts. */
+@utility press {
+  transition: transform 140ms var(--ease-out), background-color 140ms, color 140ms, filter 140ms;
+  &:active {
+    transform: scale(0.97);
+  }
+}
 
-  /* Colors */
-  --color-primary: #2985a3;
-  --color-primary-hover: #206a82;
-
-  --color-secondary: #57818e;
-
-  --color-success: #40BF40;
-  --color-success-bg: #ecfdf5;
-
-  --color-surface-light: #ffffff;
-
-  --color-background-light: #f9fafb;
-
-  --color-border-light: #e5e7eb;
-
-  --color-text-main: #101719;
+/* Bars that float over the content. */
+@utility glass {
+  background-color: var(--color-glass);
+  backdrop-filter: blur(22px) saturate(180%);
+  @media (prefers-reduced-transparency: reduce) {
+    background-color: var(--color-card);
+    backdrop-filter: none;
+  }
 }
 
 @layer base {
-  html {
+  :root {
     color-scheme: light only;
+    /* Height of the top bar, for the content that scrolls under it. */
+    --bar: calc(3.75rem + env(safe-area-inset-top, 0px));
+  }
+  html, body {
     overscroll-behavior-y: none;
   }
   body {
-    /* Using the new utility classes derived from variables */
-    @apply bg-background-light text-text-main font-display antialiased;
-    overscroll-behavior-y: none;
+    @apply bg-background text-ink font-sans antialiased;
+  }
+  :focus-visible {
+    outline: 3px solid var(--color-primary);
+    outline-offset: 2px;
+  }
+  button, label, select {
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+  }
+  button:not(:disabled) {
+    cursor: pointer;
+  }
+}
+
+@media (prefers-contrast: more) {
+  :root {
+    --color-muted: #333d40;
+    --color-separator: rgb(15 24 27 / 0.45);
+    --color-fill: rgb(96 116 124 / 0.22);
+  }
+}
+
+/* Movement becomes a short fade. Color changes stay: they carry meaning. */
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --animate-panel: fade 180ms ease;
+    --animate-panel-out: fade 140ms ease reverse forwards;
+    --animate-enter: fade 180ms ease;
+  }
+  .press, .press:active {
+    transform: none;
   }
 }
 
 @layer utilities {
   @keyframes shake {
-    0% {
-      transform: rotate(0deg);
-    }
-
-    25% {
-      transform: rotate(0.5deg);
-    }
-
-    50% {
-      transform: rotate(0deg);
-    }
-
-    75% {
-      transform: rotate(-0.5deg);
-    }
-
-    100% {
-      transform: rotate(0deg);
-    }
+    0%, 50%, 100% { transform: rotate(0deg); }
+    25% { transform: rotate(0.5deg); }
+    75% { transform: rotate(-0.5deg); }
   }
-
   .animate-shake {
     animation: shake 0.2s ease-in-out infinite;
   }

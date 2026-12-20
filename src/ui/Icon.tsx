@@ -17,7 +17,7 @@ export function Icon({ name, size, className, ref }: IconProps) {
             ref={ref}
             aria-hidden="true"
             style={size ? { fontSize: size } : undefined}
-            className={cn('material-symbols-outlined', className)}
+            className={cn('material-symbols-rounded select-none', className)}
         >
             {name}
         </span>
