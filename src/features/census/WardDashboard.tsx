@@ -1,19 +1,31 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { WardDayGate } from '@/features/WardDayGate';
 import { useWorkspace } from '@/layout/useWorkspace';
 import { Icon } from '@/ui/Icon';
 import { MAX_BEDS, nextBedNumber } from './beds';
-import { CensusStatsGrid } from './CensusStatsGrid';
 import { CensusToolbar } from './CensusToolbar';
+import { FilterChips } from './FilterChips';
 import { PatientCard } from './PatientCard';
+import type { CensusActions } from './useCensus';
 import { useCensusFilters } from './useCensusFilters';
 
 export function WardDashboard() {
     const workspace = useWorkspace();
-    const { patients, actions, isLoaded, hasFailed, connection, reload } = workspace.census;
+    const { patients, marks, actions, isLoaded, hasFailed, connection, reload } = workspace.census;
     const filters = useCensusFilters();
     const [isConfigMode, setIsConfigMode] = useState(false);
     const [isAddingBed, setIsAddingBed] = useState(false);
+    const { keep } = filters;
+    const matches = isConfigMode ? null : filters.matches;
+    const visiblePatients = matches ? patients.filter((patient) => patient.tasks.some(matches)) : patients;
+
+    const cardActions = useMemo<CensusActions>(() => ({
+        ...actions,
+        toggleStep: (task, index) => {
+            keep(task.id);
+            return actions.toggleStep(task, index);
+        },
+    }), [actions, keep]);
 
     const toggleConfigMode = () => {
         if (isConfigMode && document.activeElement instanceof HTMLInputElement) {
@@ -34,31 +46,34 @@ export function WardDashboard() {
             hasFailed={hasFailed}
             connection={connection}
             onReload={reload}
-            loadingText="Cargando Censo..."
+            loadingText="Cargando censo"
         >
-            <CensusStatsGrid patients={patients} />
-            <CensusToolbar
-                workspace={workspace}
-                filters={filters}
-                isConfigMode={isConfigMode}
-                onToggleConfigMode={toggleConfigMode}
-            />
+            <CensusToolbar workspace={workspace} isConfigMode={isConfigMode} onToggleConfigMode={toggleConfigMode} />
+            {!isConfigMode && <FilterChips patients={patients} filters={filters} />}
 
-            <div className="grid grid-cols-1 md:grid-cols-2 2xl:grid-cols-3 gap-6 pb-20 p-1">
-                {patients.map((patient) => (
+            <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,350px),1fr))] items-start gap-3 sm:gap-4">
+                {visiblePatients.map((patient) => (
                     <PatientCard
                         key={patient.id}
                         patient={patient}
-                        actions={actions}
-                        matches={filters.matches}
+                        actions={cardActions}
+                        matches={matches}
+                        marks={marks.get(patient.id)}
                         isConfigMode={isConfigMode}
+                        onAddTask={workspace.openNewTask}
                     />
                 ))}
 
-                {patients.length === 0 && !isConfigMode && (
-                    <p className="col-span-full py-12 text-center text-sm text-slate-400">
-                        No hay camas en este servicio. Añádelas con «Editar Camas».
-                    </p>
+                {visiblePatients.length === 0 && !isConfigMode && (
+                    <div className="col-span-full py-14 text-center text-muted">
+                        <Icon name={patients.length === 0 ? 'bed' : 'check'} size={38} />
+                        <p className="mt-2 text-xl font-bold text-ink">{patients.length === 0 ? 'Sin camas' : 'Nada pendiente'}</p>
+                        <p className="mt-1">
+                            {patients.length === 0
+                                ? 'Añádelas desde «Más opciones», en «Editar camas».'
+                                : 'No quedan tareas con este filtro.'}
+                        </p>
+                    </div>
                 )}
 
                 {isConfigMode && (
@@ -66,13 +81,10 @@ export function WardDashboard() {
                         type="button"
                         onClick={() => void addBed()}
                         disabled={isAddingBed || patients.length >= MAX_BEDS}
-                        className="bg-white/50 rounded-xl shadow-sm border-2 border-dashed border-primary/30 hover:border-primary hover:bg-primary/5 p-5 flex flex-col items-center justify-center min-h-[200px] group transition-all disabled:opacity-50 disabled:pointer-events-none"
+                        className="press flex min-h-29 flex-col items-center justify-center gap-1 rounded-[20px] border-2 border-dashed border-fill-strong font-semibold text-primary hover:bg-primary-soft disabled:pointer-events-none disabled:opacity-45"
                     >
-                        <span className="size-16 rounded-full bg-primary/10 flex items-center justify-center mb-3 group-hover:scale-110 transition-transform">
-                            <Icon name="add" className="text-primary" />
-                        </span>
-                        <span className="text-lg font-bold text-primary">Añadir Cama</span>
-                        <span className="text-xs text-secondary mt-1">Capacidad: {patients.length}/{MAX_BEDS}</span>
+                        <Icon name="add" />
+                        Añadir cama
                     </button>
                 )}
             </div>

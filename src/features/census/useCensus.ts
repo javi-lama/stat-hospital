@@ -25,6 +25,7 @@ import {
 import type { CensusPatient, PatientTask } from '@/types/domain';
 import {
     applyPending,
+    describeChange,
     patchPatient,
     patchTask,
     removeTask,
@@ -32,9 +33,12 @@ import {
     upsertTask,
     type PendingSteps,
 } from './censusReducers';
+import { useTaskMarks } from './useTaskMarks';
 
 const TABLES = ['patients', 'tasks'] as const;
 const NO_PATIENTS: CensusPatient[] = [];
+/** Realtime echoes of our own write can arrive this long after it. */
+const ECHO_MS = 2000;
 
 const withTask = (task: PatientTask, pending: PendingSteps) => (patients: CensusPatient[], day: string) =>
     upsertTask(patients, applyPending(task, pending), day);
@@ -60,6 +64,12 @@ export function useCensus(wardId: string, date: string) {
     /** Last confirmed step values for tasks whose save loop is currently running. */
     const confirmedInFlight = useRef(new Map<string, Map<number, boolean>>());
 
+    const { marks, markTask } = useTaskMarks();
+    /** When this device last wrote each task, so its echo is not shown as a colleague's change. */
+    const ownWrites = useRef(new Map<string, number>());
+    /** Own writes in flight that add tasks whose ids are not known yet. */
+    const ownAdditions = useRef(0);
+
     const load = useCallback(async (ward: string, day: string, signal: AbortSignal) => {
         const patients = await getWardCensus(ward, day, signal);
         return patients.map((patient) => ({
@@ -78,11 +88,31 @@ export function useCensus(wardId: string, date: string) {
             if (table === 'patients') void store.reload();
             if (table !== 'tasks') return;
             if (row.deleted_at) store.update((patients) => removeTask(patients, row.id));
-            else store.update(withTask(mapTaskRow(row), pending.current));
+            else {
+                const task = applyPending(mapTaskRow(row), pending.current);
+                const change = store.data && describeChange(store.data, task, date);
+                store.update(withTask(task, pending.current));
+                const isOwn = ownAdditions.current > 0 || Date.now() - (ownWrites.current.get(task.id) ?? 0) < ECHO_MS;
+                if (change === 'added' || (change === 'changed' && !isOwn)) {
+                    markTask(task, { isNew: change === 'added', isRemote: !isOwn });
+                }
+            }
         },
     });
 
     const showTask = useCallback((task: PatientTask) => update(withTask(task, pending.current)), [update]);
+
+    const noteOwnWrite = useCallback((taskId: string) => ownWrites.current.set(taskId, Date.now()), []);
+
+    /** Runs a write that adds tasks, including the reload that shows them. */
+    const addingTasks = useCallback(async <T>(write: () => Promise<T>): Promise<T> => {
+        ownAdditions.current += 1;
+        try {
+            return await write();
+        } finally {
+            ownAdditions.current -= 1;
+        }
+    }, []);
 
     const toggleStep = useCallback(async (task: PatientTask, index: number) => {
         const step = task.steps[index];
@@ -114,7 +144,9 @@ export function useCensus(wardId: string, date: string) {
                 let candidate = baseTask;
                 for (const [stepIdx, val] of batch) candidate = setStep(candidate, stepIdx, val);
 
+                noteOwnWrite(task.id);
                 baseTask = await updateTaskSteps(task.id, candidate.steps);
+                noteOwnWrite(task.id);
                 for (const [stepIdx, val] of batch) {
                     confirmed.set(stepIdx, val);
                     if (taskPending.get(stepIdx) === val) taskPending.delete(stepIdx);
@@ -140,15 +172,17 @@ export function useCensus(wardId: string, date: string) {
                 return reverted;
             }));
         }
-    }, [update, showTask]);
+    }, [update, showTask, noteOwnWrite]);
 
     const addTask = useCallback(async (task: NewTask) => {
-        const created = await attempt(() => createTask(task), 'Error al crear la tarea');
+        const created = await addingTasks(() => attempt(() => createTask(task), 'Error al crear la tarea'));
         if (!created) return false;
+        noteOwnWrite(created.id);
         showTask(created);
+        markTask(created, { isNew: true, isRemote: false });
         toast.success('Tarea creada');
         return true;
-    }, [showTask]);
+    }, [showTask, addingTasks, noteOwnWrite, markTask]);
 
     const editTask = useCallback(async (task: PatientTask, description: string) => {
         const setDescription = (from: string, to: string) =>
@@ -156,10 +190,12 @@ export function useCensus(wardId: string, date: string) {
                 (t.description === from ? { ...t, description: to } : t)));
 
         setDescription(task.description, description);
+        noteOwnWrite(task.id);
         const saved = await attempt(() => updateTaskDescription(task.id, description), 'Error al actualizar la tarea');
+        noteOwnWrite(task.id);
         if (saved) toast.success('Tarea actualizada');
         else setDescription(description, task.description);
-    }, [update]);
+    }, [update, noteOwnWrite]);
 
     const removeTaskWithUndo = useCallback(async (task: PatientTask) => {
         update((patients) => removeTask(patients, task.id));
@@ -172,10 +208,14 @@ export function useCensus(wardId: string, date: string) {
             return;
         }
         undoToast('Tarea borrada', async () => {
+            noteOwnWrite(task.id);
             const restored = await attempt(() => restoreTask(task.id), 'Error al restaurar la tarea');
-            if (restored) showTask(restored);
+            if (!restored) return;
+            noteOwnWrite(task.id);
+            showTask(restored);
+            markTask(restored, { isNew: true, isRemote: false });
         });
-    }, [update, showTask]);
+    }, [update, showTask, noteOwnWrite, markTask]);
 
     const clearTasks = useCallback(async () => {
         const cleared = await attempt(() => clearDay(wardId, date), 'Error al borrar las tareas');
@@ -185,13 +225,13 @@ export function useCensus(wardId: string, date: string) {
             toast.info('No había tareas activas para borrar');
             return;
         }
-        undoToast(`Tareas borradas: ${cleared.count}`, async () => {
+        undoToast(`Tareas borradas: ${cleared.count}`, () => addingTasks(async () => {
             await attempt(() => restoreDay(cleared), 'Error al restaurar las tareas');
             await reload();
-        });
-    }, [wardId, date, reload]);
+        }));
+    }, [wardId, date, reload, addingTasks]);
 
-    const importPending = useCallback(async (selectedDate: Date) => {
+    const importPending = useCallback((selectedDate: Date) => addingTasks(async () => {
         const result = await attempt(
             () => importPendingFromPreviousDay(wardId, selectedDate),
             'Error al importar tareas',
@@ -201,7 +241,7 @@ export function useCensus(wardId: string, date: string) {
         else if (result.alreadyThere > 0) toast.info('Las tareas de ayer ya estaban importadas');
         else toast.info('No hay tareas pendientes de ayer');
         await reload();
-    }, [wardId, reload]);
+    }), [wardId, reload, addingTasks]);
 
     const patchBed = useCallback(async (
         patient: CensusPatient,
@@ -234,11 +274,11 @@ export function useCensus(wardId: string, date: string) {
         }, 'Error al borrar la cama');
         await reload();
         if (!ok) return;
-        undoToast(`Cama ${patient.bedNumber} borrada`, async () => {
+        undoToast(`Cama ${patient.bedNumber} borrada`, () => addingTasks(async () => {
             await attempt(() => restoreBed(patient.id), 'Error al restaurar la cama');
             await reload();
-        });
-    }, [reload]);
+        }));
+    }, [reload, addingTasks]);
 
     const actions = useMemo(() => ({
         toggleStep,
@@ -257,6 +297,7 @@ export function useCensus(wardId: string, date: string) {
 
     return {
         patients: data ?? NO_PATIENTS,
+        marks,
         isLoaded: data !== undefined,
         hasFailed,
         connection,

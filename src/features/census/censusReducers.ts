@@ -74,6 +74,13 @@ const isSameTask = (a: PatientTask, b: PatientTask) =>
 
 const byCreation = (a: PatientTask, b: PatientTask) => Date.parse(a.createdAt) - Date.parse(b.createdAt);
 
+/** What a task from the server would change on screen. Null for an echo of what is already there. */
+export const describeChange = (patients: CensusPatient[], task: PatientTask, day: string): 'added' | 'changed' | null => {
+    if (task.dueDate !== day || upsertTask(patients, task, day) === patients) return null;
+    const isOnScreen = patients.some(({ id, tasks }) => id === task.patientId && tasks.some((t) => t.id === task.id));
+    return isOnScreen ? 'changed' : 'added';
+};
+
 /** Puts a task where it belongs: in its patient (removing from any prior bed), and only on its own day. */
 export const upsertTask = (patients: CensusPatient[], task: PatientTask, day: string): CensusPatient[] => {
     if (task.dueDate !== day) return removeTask(patients, task.id);

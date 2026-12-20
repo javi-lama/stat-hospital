@@ -256,4 +256,55 @@ describe('useCensus (coalescing & partial failure safety)', () => {
 
         await hook.unmount();
     });
+
+    describe('marks', () => {
+        const steps: TaskStep[] = [{ label: 'Hecho', value: false }];
+        const task = makeTask({ id: 't1', steps });
+        const receive = (id: string, isDone: boolean) => act(async () => {
+            mocks.onRow?.({
+                table: 'tasks',
+                row: {
+                    id, patient_id: 'p1', ward_id: 'w1', description: task.description, type: 'lab',
+                    is_completed: isDone, steps: [{ label: 'Hecho', value: isDone }], due_date: DAY,
+                    created_at: task.createdAt, deleted_at: null, category: null, workflow_type: null,
+                },
+            });
+        });
+
+        beforeEach(() => {
+            mocks.getWardCensus.mockResolvedValue([
+                makePatient({ id: 'p1', tasks: [task] }),
+                makePatient({ id: 'p2', bedNumber: '88' }),
+            ]);
+        });
+
+        it('marks what a colleague adds or changes, only in that bed', async () => {
+            const hook = await renderHook(() => useCensus('w1', DAY));
+            await receive('t1', true);
+            expect(hook.current.marks.get('p1')?.get('t1')).toMatchObject({ isNew: false, isRemote: true });
+            await receive('t9', false);
+            expect(hook.current.marks.get('p1')?.get('t9')).toMatchObject({ isNew: true, isRemote: true });
+            expect(hook.current.marks.has('p2')).toBe(false);
+        });
+
+        it('does not take the echoes of our own writes for a colleague', async () => {
+            const hook = await renderHook(() => useCensus('w1', DAY));
+            mocks.updateTaskSteps.mockResolvedValue({ ...task, isCompleted: true, steps: [{ label: 'Hecho', value: true }] });
+            await act(async () => hook.current.actions.toggleStep(hook.current.patients[0]!.tasks[0]!, 0));
+            await receive('t1', true);
+            await receive('t1', false); // a late echo of an older write
+            expect(hook.current.marks.size).toBe(0);
+
+            const creation = deferred<PatientTask>();
+            mocks.createTask.mockReturnValue(creation.promise);
+            await act(async () => {
+                void hook.current.actions.addTask({
+                    patientId: 'p1', type: 'lab', workflow: 'admin', description: 'Hemograma', dueDate: DAY,
+                });
+            });
+            await receive('t9', false); // arrives before the response
+            await act(async () => creation.resolve(makeTask({ id: 't9', steps })));
+            expect(hook.current.marks.get('p1')?.get('t9')).toMatchObject({ isNew: true, isRemote: false });
+        });
+    });
 });

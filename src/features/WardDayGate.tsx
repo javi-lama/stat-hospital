@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { PullToRefresh } from '@/layout/PullToRefresh';
+import { Button } from '@/ui/Button';
 import { Icon } from '@/ui/Icon';
 import type { Connection } from './useWardDay';
 
@@ -13,17 +14,15 @@ interface WardDayGateProps {
     children: ReactNode;
 }
 
-const BANNER_CLASS = 'mb-4 flex flex-wrap items-center gap-2 px-4 py-2 rounded-lg border text-sm font-medium';
+const BANNER_CLASS = 'mt-3 flex flex-wrap items-center gap-x-2 gap-y-1 rounded-2xl px-4 py-3 font-medium';
 
 /** Scroll area of a ward screen, refreshed by pulling down. */
 export function WardDayGate(props: WardDayGateProps) {
     return (
         <PullToRefresh onRefresh={props.onReload}>
             <Content {...props} />
-            <footer className="py-6 mt-8 text-center">
-                <p className="text-[10px] text-slate-400 font-light tracking-wider">
-                    STAT. © 2026 | Engineered for High-Performance Medicine by Divini Technologies
-                </p>
+            <footer className="mt-10 pb-4 text-center text-xs text-muted">
+                STAT. © 2026 · Divini Technologies
             </footer>
         </PullToRefresh>
     );
@@ -31,42 +30,38 @@ export function WardDayGate(props: WardDayGateProps) {
 
 /** Shows the data only once it is loaded, and says so when it may be out of date. */
 function Content({ isLoaded, hasFailed, connection, onReload, loadingText, children }: WardDayGateProps) {
-    const retryButton = (
-        <button type="button" onClick={() => void onReload()} className="font-bold underline">Reintentar</button>
-    );
-
     if (!isLoaded) {
         return (
-            <div className="flex items-center justify-center min-h-[50vh]">
+            <div className="grid min-h-[50vh] place-items-center text-center">
                 {hasFailed ? (
-                    <div role="alert" className="bg-red-50 text-red-600 p-4 rounded-lg border border-red-200 text-sm">
-                        <p className="font-bold">No se pudieron cargar los datos</p>
-                        <p className="mb-2">Revisa tu conexión e inténtalo de nuevo.</p>
-                        {retryButton}
+                    <div role="alert">
+                        <p className="text-lg font-bold">No se pudieron cargar los datos</p>
+                        <p className="mt-1 mb-4 text-muted">Revisa tu conexión e inténtalo de nuevo.</p>
+                        <Button onClick={() => void onReload()}>Reintentar</Button>
                     </div>
                 ) : (
-                    <p role="status" className="text-secondary animate-pulse">{loadingText}</p>
+                    <p role="status" className="animate-fade text-muted">{loadingText}</p>
                 )}
             </div>
         );
     }
 
     return (
-        <>
+        <div className="animate-fade">
             {hasFailed && (
-                <div role="alert" className={`${BANNER_CLASS} bg-red-50 border-red-200 text-red-700`}>
-                    <Icon name="warning" />
+                <div role="alert" className={`${BANNER_CLASS} bg-danger-soft text-danger`}>
+                    <Icon name="warning" size={20} />
                     No se pudo actualizar: estás viendo los últimos datos recibidos.
-                    {retryButton}
+                    <button type="button" onClick={() => void onReload()} className="press font-bold underline">Reintentar</button>
                 </div>
             )}
             {connection === 'offline' && (
-                <div role="status" className={`${BANNER_CLASS} bg-amber-50 border-amber-300 text-amber-800`}>
-                    <Icon name="cloud_off" />
+                <div role="status" className={`${BANNER_CLASS} bg-warning-soft text-warning`}>
+                    <Icon name="cloud_off" size={20} />
                     Sin conexión en vivo: los cambios de otros dispositivos pueden faltar.
                 </div>
             )}
             {children}
-        </>
+        </div>
     );
 }

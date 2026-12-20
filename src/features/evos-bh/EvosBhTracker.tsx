@@ -4,7 +4,7 @@ import { cn } from '@/lib/cn';
 import { formatDateForDB } from '@/lib/dateUtils';
 import { Icon } from '@/ui/Icon';
 import { GRID_CLASS, TrackingRow } from './TrackingRow';
-import { TrackingStatCard } from './TrackingStatCard';
+import { TrackingStat } from './TrackingStat';
 import { EMPTY_TRACKING, useEvosBh } from './useEvosBh';
 
 export function EvosBhTracker() {
@@ -24,55 +24,50 @@ export function EvosBhTracker() {
             onReload={async () => {
                 await Promise.all([reload(), census.reload()]);
             }}
-            loadingText="Cargando EVOS & BH..."
+            loadingText="Cargando EVOS y BH"
         >
-            <div className="flex flex-col xl:flex-row-reverse gap-4 xl:gap-6 xl:items-start">
-                <div className="grid grid-cols-2 xl:grid-cols-1 gap-3 xl:gap-6 xl:w-80 shrink-0">
-                    <TrackingStatCard
-                        name="Balances"
-                        title="% Balances Completos"
-                        doneLabel="Listos"
-                        icon="water_drop"
-                        done={count('bhDone')}
-                        total={patients.length}
-                    />
-                    <TrackingStatCard
-                        name="Evoluciones"
-                        title="% Evoluciones Listas"
-                        doneLabel="Listas"
-                        icon="assignment"
-                        done={count('evosDone')}
-                        total={patients.length}
-                    />
-                </div>
-
-                <div className="flex-1 min-w-0 bg-white rounded-xl shadow-sm border border-border-light overflow-hidden">
-                    <div className={cn(GRID_CLASS, 'items-center py-3 bg-slate-50 border-b border-border-light text-[10px] md:text-xs font-bold text-slate-500 uppercase tracking-wider text-center')}>
-                        <div>Cama</div>
-                        <div className="hidden md:block text-left">Diagnóstico</div>
-                        <div>Balance en HC</div>
-                        <div>Evolución en HC</div>
-                        <div>Encargado</div>
+            <div className="mx-auto max-w-270">
+                <header className="flex flex-wrap items-center justify-between gap-x-8 gap-y-4 pt-3 pb-4 sm:pt-4.5">
+                    <div>
+                        <h1 className="page-title">EVOS y BH</h1>
+                        <p className="mt-1 text-muted">En historia clínica</p>
                     </div>
-
-                    {patients.map(({ id, bedNumber, diagnosis }) => (
-                        <TrackingRow
-                            key={`${day}|${id}`} // a draft never moves to another day
-                            patientId={id}
-                            bedNumber={bedNumber}
-                            diagnosis={diagnosis}
-                            tracking={tracking?.get(id) ?? EMPTY_TRACKING}
-                            setField={setField}
-                        />
-                    ))}
-
-                    {patients.length === 0 && (
-                        <div className="px-4 py-12 text-center">
-                            <Icon name="bed" className="text-slate-300 mb-2" />
-                            <p className="text-sm text-slate-400">No hay pacientes en este servicio</p>
+                    {patients.length > 0 && (
+                        <div className="flex gap-7">
+                            <TrackingStat name="Balances" done={count('bhDone')} total={patients.length} />
+                            <TrackingStat name="Evoluciones" done={count('evosDone')} total={patients.length} />
                         </div>
                     )}
-                </div>
+                </header>
+
+                {patients.length === 0 ? (
+                    <div className="py-14 text-center text-muted">
+                        <Icon name="bed" size={38} />
+                        <p className="mt-2 text-xl font-bold text-ink">Sin camas</p>
+                        <p className="mt-1">Añádelas desde Tareas.</p>
+                    </div>
+                ) : (
+                    <div className="overflow-hidden rounded-[20px] bg-card shadow-card">
+                        <div aria-hidden="true" className={cn(GRID_CLASS, 'py-2 text-center text-xs font-semibold text-muted lg:hidden')}>
+                            <span />
+                            <span className="max-sm:hidden" />
+                            <span>Balance</span>
+                            <span>Evolución</span>
+                        </div>
+                        <ul className="divide-y divide-separator max-lg:border-t max-lg:border-separator">
+                            {patients.map(({ id, bedNumber, diagnosis }) => (
+                                <TrackingRow
+                                    key={`${day}|${id}`} // a draft never moves to another day
+                                    patientId={id}
+                                    bedNumber={bedNumber}
+                                    diagnosis={diagnosis}
+                                    tracking={tracking?.get(id) ?? EMPTY_TRACKING}
+                                    setField={setField}
+                                />
+                            ))}
+                        </ul>
+                    </div>
+                )}
             </div>
         </WardDayGate>
     );

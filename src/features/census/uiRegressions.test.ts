@@ -2,11 +2,9 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 import { WardDayGate } from '@/features/WardDayGate';
-import { TrackingStatCard } from '@/features/evos-bh/TrackingStatCard';
+import { TrackingStat } from '@/features/evos-bh/TrackingStat';
 import { makePatient, makeTask } from '@/test/factories';
-import { AuthShell } from '@/ui/AuthShell';
 import { InlineEditableText } from '@/ui/InlineEditableText';
-import { CensusStatsGrid } from './CensusStatsGrid';
 import { NewTaskForm } from './NewTaskForm';
 import { TaskRow } from './TaskRow';
 import type { CensusActions } from './useCensus';
@@ -23,39 +21,30 @@ const noopActions: CensusActions = {
     removeBed: vi.fn(),
 };
 
-describe('UI clinical regressions (SSR markup & sizing invariants)', () => {
-    it('sizes the checked step icon to 12px so it never overflows the 16px (size-4) checkbox', () => {
-        const checkedTask = makeTask({
-            isCompleted: true,
-            steps: [{ label: 'Ordenado', value: true }, { label: 'Hecho', value: false }],
+describe('UI clinical regressions (SSR markup)', () => {
+    it('names every step of a task for screen readers and says in words what is missing', () => {
+        const task = makeTask({
+            steps: [
+                { label: 'Ordenado', value: true },
+                { label: 'Hecho', value: false },
+                { label: 'Revisado', value: false },
+            ],
         });
         const html = renderToStaticMarkup(
-            createElement(TaskRow, { task: checkedTask, actions: noopActions, isConfigMode: false }),
+            createElement(TaskRow, { task, bedNumber: '87', actions: noopActions }),
         );
 
-        expect(html).toContain('role="checkbox"');
-        expect(html).toContain('aria-checked="true"');
-        expect(html).toContain('aria-checked="false"');
-        expect(html).toContain('style="font-size:12px"');
-        expect(html).toContain('>check<');
+        expect(html.match(/role="checkbox"/g)).toHaveLength(3);
+        expect(html.match(/aria-checked="true"/g)).toHaveLength(1);
+        expect(html).toContain(`aria-label="Ordenado: ${task.description}"`);
+        expect(html).toContain('Ordenado, falta hacer');
     });
 
-    it('uses compact explicit icon sizes in InlineEditableText, CensusStatsGrid and AuthShell', () => {
-        const editable = renderToStaticMarkup(
-            createElement(InlineEditableText, {
-                value: 'Neumonía',
-                label: 'Diagnóstico',
-                onSave: () => undefined,
-                isAlwaysEditing: false,
-            }),
-        );
-        expect(editable).toContain('style="font-size:16px"');
-
-        const stats = renderToStaticMarkup(createElement(CensusStatsGrid, { patients: [makePatient()] }));
-        expect(stats).toContain('style="font-size:20px"');
-
-        const shell = renderToStaticMarkup(createElement(AuthShell, null, 'login'));
-        expect(shell).toContain('style="font-size:16px"');
+    it('gives the edit and save controls of InlineEditableText a name', () => {
+        const props = { value: 'Neumonía', label: 'Diagnóstico', onSave: () => undefined };
+        expect(renderToStaticMarkup(createElement(InlineEditableText, { ...props, isAlwaysEditing: false }))).toContain('Diagnóstico');
+        expect(renderToStaticMarkup(createElement(InlineEditableText, { ...props, isAlwaysEditing: true })))
+            .toContain('aria-label="Diagnóstico"');
     });
 
     it('renders offline and failed banners in WardDayGate once initial data is on screen', () => {
@@ -73,31 +62,29 @@ describe('UI clinical regressions (SSR markup & sizing invariants)', () => {
         expect(html).toContain('Sin conexión en vivo: los cambios de otros dispositivos pueden faltar.');
     });
 
-    it('renders compact mobile ring (48px) in TrackingStatCard and amber date banner in NewTaskForm', () => {
-        const card = renderToStaticMarkup(
-            createElement(TrackingStatCard, {
-                name: 'Evoluciones',
-                title: '% Evoluciones Listas',
-                doneLabel: 'Listas',
-                icon: 'assignment',
-                done: 3,
-                total: 6,
-            }),
-        );
-        expect(card).toContain('width:48px;height:48px');
-        expect(card).toContain('50%');
+    it('says the progress of EVOS y BH without relying on the ring', () => {
+        const html = renderToStaticMarkup(createElement(TrackingStat, { name: 'Evoluciones', done: 3, total: 6 }));
+        expect(html).toContain('aria-label="Evoluciones: 50%"');
+        expect(html).toContain('3 de 6');
+    });
 
-        const yesterday = new Date(2026, 11, 18, 12, 0);
-        const form = renderToStaticMarkup(
-            createElement(NewTaskForm, {
-                patients: [makePatient({ id: 'p1', bedNumber: '87', diagnosis: 'NAC' })],
-                selectedDate: yesterday,
-                isToday: false,
-                onCreate: async () => true,
-            }),
+    it('never saves a task on another day without saying so', () => {
+        const props = {
+            patients: [makePatient({ id: 'p1', bedNumber: '87', diagnosis: 'NAC' })],
+            onCreate: async () => true,
+        };
+        const otherDay = renderToStaticMarkup(
+            createElement(NewTaskForm, { ...props, selectedDate: new Date(2026, 11, 18, 12, 0), isToday: false }),
         );
-        expect(form).toContain('Creando para:');
-        expect(form).toContain('Guardar 18 dic');
-        expect(form).toContain('Cancelar');
+        expect(otherDay).toContain('Se guardará en');
+        expect(otherDay).toContain('Crear para hoy');
+        expect(otherDay).toContain('Guardar 18 dic');
+        expect(otherDay).not.toContain('type="submit"');
+
+        const today = renderToStaticMarkup(
+            createElement(NewTaskForm, { ...props, selectedDate: new Date(), isToday: true }),
+        );
+        expect(today).toContain('Crear tarea');
+        expect(today).not.toContain('Se guardará en');
     });
 });

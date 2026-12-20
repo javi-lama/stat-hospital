@@ -1,9 +1,12 @@
 import { useEffect, useEffectEvent, useRef, type ReactNode } from 'react';
+import { rubberBand } from '@/lib/spring';
 import { Icon } from '@/ui/Icon';
 
-const MAX_DISTANCE = 140;
+/** Limit that the indicator approaches but never reaches. */
+const MAX_DISTANCE = 300;
 const THRESHOLD = 90;
-const FRICTION = 0.35;
+/** Trackpads report far more movement than a finger. */
+const WHEEL_FRICTION = 0.7;
 /** A pause this long ends a trackpad swipe. */
 const WHEEL_END_MS = 100;
 const MIN_SPIN_MS = 500;
@@ -30,8 +33,10 @@ export function PullToRefresh({ onRefresh, children }: { onRefresh: () => Promis
         let isRefreshing = false;
 
         const moveTo = (next: number, isSettling: boolean) => {
-            distance = Math.min(next, MAX_DISTANCE);
-            indicator.style.transition = isSettling ? 'transform 0.3s ease-out, opacity 0.3s ease-out' : 'opacity 0.1s';
+            distance = next;
+            indicator.style.transition = isSettling
+                ? 'transform 0.3s var(--ease-out), opacity 0.3s var(--ease-out)'
+                : 'opacity 0.1s';
             indicator.style.transform = `translateY(${distance}px)`;
             indicator.style.opacity = distance > 10 ? '1' : '0';
             indicator.dataset.armed = String(distance >= THRESHOLD);
@@ -64,10 +69,10 @@ export function PullToRefresh({ onRefresh, children }: { onRefresh: () => Promis
         const handleTouchMove = (event: TouchEvent) => {
             const touch = event.touches[0];
             if (startY === null || !touch) return;
-            const pulled = touch.clientY - startY;
-            if (pulled > 0 && scroller.scrollTop <= 0) {
+            const pull = touch.clientY - startY;
+            if (pull > 0 && scroller.scrollTop <= 0) {
                 if (event.cancelable) event.preventDefault();
-                moveTo(pulled * FRICTION, false);
+                moveTo(rubberBand(pull, MAX_DISTANCE), false);
             } else if (distance > 0) {
                 moveTo(0, false);
             }
@@ -81,10 +86,14 @@ export function PullToRefresh({ onRefresh, children }: { onRefresh: () => Promis
         // Trackpad: only vertical swipes that begin at the top count, never pinch-zoom or momentum.
         let wheelTimer: ReturnType<typeof setTimeout> | undefined;
         let hasStartedAtTop = false;
+        let wheelPull = 0;
         const handleWheel = (event: WheelEvent) => {
             if (isRefreshing || event.ctrlKey || event.metaKey) return;
             if (distance === 0 && Math.abs(event.deltaX) > Math.abs(event.deltaY)) return;
-            if (wheelTimer === undefined) hasStartedAtTop = scroller.scrollTop <= 0;
+            if (wheelTimer === undefined) {
+                hasStartedAtTop = scroller.scrollTop <= 0;
+                wheelPull = 0;
+            }
             clearTimeout(wheelTimer);
             wheelTimer = setTimeout(() => {
                 wheelTimer = undefined;
@@ -93,12 +102,20 @@ export function PullToRefresh({ onRefresh, children }: { onRefresh: () => Promis
 
             if (hasStartedAtTop && scroller.scrollTop <= 0 && event.deltaY < 0) {
                 if (event.cancelable) event.preventDefault();
-                moveTo(distance - event.deltaY * FRICTION, false);
+                wheelPull -= event.deltaY * WHEEL_FRICTION;
+                moveTo(rubberBand(wheelPull, MAX_DISTANCE), false);
             } else if (distance > 0) {
+                wheelPull = 0;
                 moveTo(0, false);
             }
         };
 
+        // Lets the top bar show that there is content under it.
+        const handleScroll = () => {
+            scroller.dataset.scrolled = String(scroller.scrollTop > 4);
+        };
+
+        scroller.addEventListener('scroll', handleScroll, { passive: true });
         scroller.addEventListener('touchstart', handleTouchStart, { passive: true });
         scroller.addEventListener('touchmove', handleTouchMove, { passive: false });
         scroller.addEventListener('touchend', handleTouchEnd);
@@ -106,6 +123,7 @@ export function PullToRefresh({ onRefresh, children }: { onRefresh: () => Promis
         scroller.addEventListener('wheel', handleWheel, { passive: false });
         return () => {
             clearTimeout(wheelTimer);
+            scroller.removeEventListener('scroll', handleScroll);
             scroller.removeEventListener('touchstart', handleTouchStart);
             scroller.removeEventListener('touchmove', handleTouchMove);
             scroller.removeEventListener('touchend', handleTouchEnd);
@@ -115,16 +133,21 @@ export function PullToRefresh({ onRefresh, children }: { onRefresh: () => Promis
     }, []);
 
     return (
-        <>
+        <div className="relative h-full overflow-hidden">
             <div
                 ref={indicatorRef}
-                className="group/pull absolute inset-x-0 -top-[50px] flex justify-center z-30 pointer-events-none opacity-0"
+                className="group/pull pointer-events-none absolute inset-x-0 top-[calc(var(--bar)-50px)] z-10 flex justify-center opacity-0"
             >
-                <div className="flex items-center justify-center size-10 rounded-full bg-white shadow-[0_4px_12px_rgba(0,0,0,0.08)] border border-slate-200 text-slate-400 group-data-[armed=true]/pull:border-primary group-data-[armed=true]/pull:text-primary">
-                    <Icon ref={iconRef} name="sync" />
+                <div className="grid size-10 place-items-center rounded-full bg-raised text-muted shadow-float transition-colors group-data-[armed=true]/pull:text-primary">
+                    <Icon ref={iconRef} name="sync" size={22} />
                 </div>
             </div>
-            <main ref={scrollerRef} className="flex-1 overflow-y-auto p-4 lg:p-6">{children}</main>
-        </>
+            <main
+                ref={scrollerRef}
+                className="h-full overflow-y-auto overscroll-contain px-[max(1rem,env(safe-area-inset-left))] pt-(--bar) pb-28 scroll-pt-(--bar) sm:px-5 sm:pb-8"
+            >
+                {children}
+            </main>
+        </div>
     );
 }

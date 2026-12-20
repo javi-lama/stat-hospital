@@ -1,66 +1,75 @@
+import type { MouseEventHandler } from 'react';
 import { NavLink, useLocation } from 'react-router-dom';
 import { cn } from '@/lib/cn';
-import { DropdownMenu } from '@/ui/DropdownMenu';
 import { Icon } from '@/ui/Icon';
+import type { IconName } from '@/ui/iconNames';
+import { SegmentThumb } from '@/ui/SegmentedControl';
 
-const SECTIONS = [
-    { path: '/', label: 'DASHBOARD' },
-    { path: '/evos', label: 'EVOS & BH' },
+const SECTIONS: { path: string; label: string; icon: IconName }[] = [
+    { path: '/', label: 'Tareas', icon: 'checklist' },
+    { path: '/evos', label: 'EVOS y BH', icon: 'water_drop' },
 ];
 
-/** Screens of the ward: a menu on phones, tabs from sm up. */
-export function SectionTabs() {
+const useSectionIndex = () => {
     const { pathname } = useLocation();
-    const current = SECTIONS.find((section) => section.path === pathname);
+    return Math.max(0, SECTIONS.findIndex((section) => section.path === pathname));
+};
+
+/** Screens of the ward, from `sm` up. */
+export function SectionTabs() {
+    const index = useSectionIndex();
 
     return (
-        <nav>
-            <DropdownMenu
-                className="sm:hidden"
-                panelClassName="absolute top-full left-0 mt-1 rounded-lg border-slate-200 min-w-[160px] overflow-hidden"
-                trigger={(props) => (
-                    <button
-                        {...props}
-                        type="button"
-                        className="flex items-center gap-1 px-3 py-1.5 bg-primary text-white font-bold text-sm tracking-wider whitespace-nowrap rounded-lg shadow-sm"
-                    >
-                        {current?.label}
-                        <Icon
-                            name="expand_more"
-                            className={cn('transition-transform', props['aria-expanded'] && 'rotate-180')}
-                        />
-                    </button>
-                )}
-            >
-                {SECTIONS.map(({ path, label }) => (
-                    <NavLink
-                        key={path}
-                        to={path}
-                        className={({ isActive }) => cn(
-                            'w-full px-4 py-3 text-sm font-bold tracking-wider flex items-center justify-between',
-                            isActive ? 'bg-primary/10 text-primary' : 'text-slate-600 hover:bg-slate-50',
-                        )}
-                    >
-                        {label}
-                        {path === pathname && <Icon name="check" />}
-                    </NavLink>
-                ))}
-            </DropdownMenu>
-
-            <div className="hidden sm:flex items-center gap-2">
-                {SECTIONS.map(({ path, label }) => (
-                    <NavLink
-                        key={path}
-                        to={path}
-                        className={({ isActive }) => cn(
-                            'px-6 py-2 font-bold text-sm tracking-wider rounded-lg whitespace-nowrap transition-colors',
-                            isActive ? 'bg-primary text-white shadow-sm' : 'bg-slate-100 text-slate-500 hover:bg-slate-200',
-                        )}
-                    >
-                        {label}
-                    </NavLink>
-                ))}
-            </div>
+        <nav aria-label="Secciones" className="relative hidden grid-flow-col auto-cols-fr rounded-full bg-fill p-[3px] sm:grid">
+            <SegmentThumb index={index} count={SECTIONS.length} className="rounded-full" />
+            {SECTIONS.map(({ path, label }) => (
+                <NavLink
+                    key={path}
+                    to={path}
+                    className={({ isActive }) => cn(
+                        'relative flex min-h-[34px] items-center justify-center rounded-full px-4 font-semibold whitespace-nowrap transition-colors',
+                        isActive ? 'text-ink' : 'text-muted hover:text-ink',
+                    )}
+                >
+                    {label}
+                </NavLink>
+            ))}
         </nav>
+    );
+}
+
+/** Screens of the ward on phones, within reach of the thumb, next to the button to add a task. */
+export function TabBar({ onNewTask }: { onNewTask?: MouseEventHandler<HTMLButtonElement> }) {
+    const index = useSectionIndex();
+
+    return (
+        <div className="absolute inset-x-4 bottom-[max(1rem,env(safe-area-inset-bottom))] z-20 flex gap-2.5 sm:hidden">
+            <nav aria-label="Secciones" className="glass relative grid flex-1 auto-cols-fr grid-flow-col rounded-full p-[3px] shadow-float inset-ring inset-ring-separator">
+                <SegmentThumb index={index} count={SECTIONS.length} className="rounded-full bg-primary-soft shadow-none" />
+                {SECTIONS.map(({ path, label, icon }) => (
+                    <NavLink
+                        key={path}
+                        to={path}
+                        className={({ isActive }) => cn(
+                            'relative flex h-13 flex-col items-center justify-center gap-0.5 rounded-full text-[13px] leading-none font-semibold transition-colors',
+                            isActive ? 'text-primary' : 'text-ink/75',
+                        )}
+                    >
+                        <Icon name={icon} size={22} />
+                        {label}
+                    </NavLink>
+                ))}
+            </nav>
+            {onNewTask && (
+                <button
+                    type="button"
+                    aria-label="Añadir tarea"
+                    onClick={onNewTask}
+                    className="press grid size-14.5 shrink-0 place-items-center rounded-full bg-primary text-on-primary shadow-float"
+                >
+                    <Icon name="add" size={28} />
+                </button>
+            )}
+        </div>
     );
 }

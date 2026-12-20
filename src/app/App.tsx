@@ -2,6 +2,7 @@ import { createBrowserRouter, Navigate, RouterProvider } from 'react-router-dom'
 import { Toaster } from 'sonner';
 import { WardDashboard } from '@/features/census/WardDashboard';
 import { MainLayout } from '@/layout/MainLayout';
+import { Icon } from '@/ui/Icon';
 import { FullPageSpinner } from '@/ui/Spinner';
 import { AppProvider } from './AppProvider';
 import { ProtectedRoute } from './ProtectedRoute';
@@ -39,7 +40,16 @@ const router = createBrowserRouter([
 export function App() {
     return (
         <AppProvider>
-            <Toaster position="top-right" richColors />
+            <Toaster
+                position="bottom-center"
+                theme="system"
+                offset={24}
+                mobileOffset={{ bottom: 'calc(5.75rem + env(safe-area-inset-bottom, 0px))' }}
+                icons={{
+                    success: <Icon name="check" size={22} className="text-success" />,
+                    error: <Icon name="warning" size={22} className="text-danger" />,
+                }}
+            />
             <RouterProvider router={router} />
         </AppProvider>
     );
