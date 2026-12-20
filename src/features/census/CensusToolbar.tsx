@@ -17,8 +17,6 @@ interface CensusToolbarProps {
     onToggleConfigMode: () => void;
 }
 
-const TITLE_CLASS = 'text-[28px] leading-tight font-bold tracking-[-0.022em] text-balance sm:text-[30px]';
-
 /** Title of the board, progress of the day and the actions on the whole ward. */
 export function CensusToolbar({ workspace, isConfigMode, onToggleConfigMode }: CensusToolbarProps) {
     const { ward, census: { patients, actions }, selectedDate, isToday } = workspace;
@@ -38,7 +36,7 @@ export function CensusToolbar({ workspace, isConfigMode, onToggleConfigMode }: C
         return (
             <div className="flex items-center justify-between gap-3 pt-3 pb-4 sm:pt-4.5">
                 <div>
-                    <h1 className={TITLE_CLASS}>Editar camas</h1>
+                    <h1 className="page-title">Editar camas</h1>
                     <p className="mt-1 text-muted tabular-nums">{patients.length} de {MAX_BEDS} camas</p>
                 </div>
                 <Button variant="filled" onClick={onToggleConfigMode}>Listo</Button>
@@ -49,7 +47,7 @@ export function CensusToolbar({ workspace, isConfigMode, onToggleConfigMode }: C
     return (
         <div className="flex items-center justify-between gap-3 pt-3 pb-3.5 sm:items-end sm:pt-4.5">
             <div className="min-w-0">
-                <h1 className={TITLE_CLASS}>{isPhone ? ward.name : 'Tareas'}</h1>
+                <h1 className="page-title">{isPhone ? ward.name : 'Tareas'}</h1>
                 <div className="mt-1.5 flex items-center gap-2.5 text-muted tabular-nums">
                     {totalSteps > 0 ? (
                         <>

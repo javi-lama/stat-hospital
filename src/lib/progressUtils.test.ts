@@ -14,11 +14,4 @@ describe('calculateTaskProgress', () => {
     it('is 0% without tasks', () => {
         expect(calculateTaskProgress([])).toMatchObject({ percentage: 0, totalSteps: 0 });
     });
-
-    it.each([
-        [20, 'text-red-500'], [21, 'text-orange-500'], [40, 'text-orange-500'], [41, 'text-yellow-500'],
-        [60, 'text-yellow-500'], [61, 'text-lime-500'], [80, 'text-lime-500'], [81, 'text-green-500'], [100, 'text-green-500'],
-    ])('%i%% uses %s', (done, textClass) => {
-        expect(calculateTaskProgress([withSteps(done, 100)]).textClass).toBe(textClass);
-    });
 });

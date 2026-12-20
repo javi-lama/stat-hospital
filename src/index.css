@@ -78,6 +78,14 @@
   --color-admin: #56656b;
 }
 
+@utility page-title {
+  font-size: 1.8125rem;
+  line-height: 1.2;
+  font-weight: 700;
+  letter-spacing: -0.022em;
+  text-wrap: balance;
+}
+
 /* Feedback on press, before the finger lifts. */
 @utility press {
   transition: transform 140ms var(--ease-out), background-color 140ms, color 140ms, filter 140ms;

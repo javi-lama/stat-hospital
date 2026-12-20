@@ -2,7 +2,7 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 import { WardDayGate } from '@/features/WardDayGate';
-import { TrackingStatCard } from '@/features/evos-bh/TrackingStatCard';
+import { TrackingStat } from '@/features/evos-bh/TrackingStat';
 import { makePatient, makeTask } from '@/test/factories';
 import { InlineEditableText } from '@/ui/InlineEditableText';
 import { NewTaskForm } from './NewTaskForm';
@@ -62,20 +62,10 @@ describe('UI clinical regressions (SSR markup)', () => {
         expect(html).toContain('Sin conexión en vivo: los cambios de otros dispositivos pueden faltar.');
     });
 
-    it('renders the progress ring of TrackingStatCard', () => {
-        const card = renderToStaticMarkup(
-            createElement(TrackingStatCard, {
-                name: 'Evoluciones',
-                title: '% Evoluciones Listas',
-                doneLabel: 'Listas',
-                icon: 'assignment',
-                done: 3,
-                total: 6,
-            }),
-        );
-        expect(card).toContain('width:48px;height:48px');
-        expect(card).toContain('50%');
-
+    it('says the progress of EVOS y BH without relying on the ring', () => {
+        const html = renderToStaticMarkup(createElement(TrackingStat, { name: 'Evoluciones', done: 3, total: 6 }));
+        expect(html).toContain('aria-label="Evoluciones: 50%"');
+        expect(html).toContain('3 de 6');
     });
 
     it('never saves a task on another day without saying so', () => {

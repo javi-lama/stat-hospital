@@ -7,6 +7,7 @@ import { z } from 'zod';
 import { useAppContext } from '@/app/useAppContext';
 import { isInvalidCredentials, signIn } from '@/services/auth';
 import { AuthShell } from '@/ui/AuthShell';
+import { Button } from '@/ui/Button';
 import { Icon } from '@/ui/Icon';
 
 const loginSchema = z.object({
@@ -14,8 +15,8 @@ const loginSchema = z.object({
     password: z.string().min(1, 'Escribe tu contraseña'),
 });
 
-const INPUT_CLASS = 'block w-full pl-10 pr-10 py-3 bg-slate-50 border border-slate-200 rounded-lg text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all text-sm';
-const ICON_CLASS = 'absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none text-slate-400 group-focus-within:text-primary transition-colors';
+const FIELD_CLASS = 'flex min-h-13.5 items-center gap-3 px-4';
+const INPUT_CLASS = 'h-13.5 min-w-0 flex-1 bg-transparent text-base outline-none placeholder:text-muted';
 
 export function LoginPage() {
     const { session } = useAppContext();
@@ -40,41 +41,33 @@ export function LoginPage() {
         }
     });
 
-    return (
-        <AuthShell>
-            <div className="mb-8">
-                <h2 className="text-xl font-semibold text-slate-900">Iniciar Sesión</h2>
-                <p className="text-slate-500 text-sm mt-1">Accede a las tareas de tu sala y pacientes de forma segura.</p>
-            </div>
+    const errorMessage = errors.email?.message ?? errors.password?.message;
 
-            <form onSubmit={onSubmit} noValidate className="space-y-6">
-                <div className="space-y-2">
-                    <label className="block text-sm font-medium text-slate-700" htmlFor="email">Correo</label>
-                    <div className="relative group">
-                        <Icon name="badge" className={ICON_CLASS} />
+    return (
+        <AuthShell title="STAT." subtitle="Las tareas de tu sala, al día.">
+            <form onSubmit={onSubmit} noValidate>
+                <div className="divide-y divide-separator rounded-[20px] bg-card shadow-card has-[input:focus]:outline-2 has-[input:focus]:outline-primary">
+                    <div className={FIELD_CLASS}>
+                        <label htmlFor="email" className="w-23.5 shrink-0 font-medium">Correo</label>
                         <input
                             id="email"
                             type="email"
                             autoComplete="username"
                             placeholder="nombre@hospital.org"
                             aria-invalid={Boolean(errors.email)}
+                            aria-describedby="login-error"
                             className={INPUT_CLASS}
                             {...register('email')}
                         />
                     </div>
-                    {errors.email && <p role="alert" className="text-red-500 text-xs">{errors.email.message}</p>}
-                </div>
-
-                <div className="space-y-2">
-                    <label className="block text-sm font-medium text-slate-700" htmlFor="password">Contraseña</label>
-                    <div className="relative group">
-                        <Icon name="lock_open" className={ICON_CLASS} />
+                    <div className={FIELD_CLASS}>
+                        <label htmlFor="password" className="w-23.5 shrink-0 font-medium">Contraseña</label>
                         <input
                             id="password"
                             type={isPasswordVisible ? 'text' : 'password'}
                             autoComplete="current-password"
-                            placeholder="••••••••"
                             aria-invalid={Boolean(errors.password)}
+                            aria-describedby="login-error"
                             className={INPUT_CLASS}
                             {...register('password')}
                         />
@@ -82,28 +75,17 @@ export function LoginPage() {
                             type="button"
                             aria-label={isPasswordVisible ? 'Ocultar contraseña' : 'Mostrar contraseña'}
                             onClick={() => setIsPasswordVisible(!isPasswordVisible)}
-                            className="absolute inset-y-0 right-0 px-3 flex items-center text-slate-400 hover:text-slate-600"
+                            className="press -mr-2.5 grid size-11 shrink-0 place-items-center rounded-full text-muted"
                         >
                             <Icon name={isPasswordVisible ? 'visibility_off' : 'visibility'} />
                         </button>
                     </div>
-                    {errors.password && <p role="alert" className="text-red-500 text-xs">{errors.password.message}</p>}
                 </div>
+                <p id="login-error" role="alert" className="px-4 text-danger not-empty:mt-2.5">{errorMessage}</p>
 
-                <button
-                    type="submit"
-                    disabled={isSubmitting}
-                    className="w-full flex items-center justify-center gap-2 py-3.5 px-4 rounded-lg shadow-sm text-sm font-semibold text-white bg-primary hover:bg-primary-hover focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-primary transition-all active:scale-[0.98] disabled:opacity-70 disabled:cursor-not-allowed"
-                >
-                    {isSubmitting ? (
-                        <span className="animate-pulse">Iniciando sesión...</span>
-                    ) : (
-                        <>
-                            Iniciar Sesión
-                            <Icon name="arrow_forward" />
-                        </>
-                    )}
-                </button>
+                <Button type="submit" size="lg" variant="filled" disabled={isSubmitting} className="mt-4.5 w-full">
+                    {isSubmitting ? 'Iniciando sesión…' : 'Iniciar sesión'}
+                </Button>
             </form>
         </AuthShell>
     );

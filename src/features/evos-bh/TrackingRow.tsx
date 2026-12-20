@@ -2,10 +2,12 @@ import { memo } from 'react';
 import { cn } from '@/lib/cn';
 import type { DailyTracking } from '@/types/domain';
 import { Icon } from '@/ui/Icon';
+import type { IconName } from '@/ui/iconNames';
 import { InlineInput } from '@/ui/InlineInput';
 import type { EvosBhActions } from './useEvosBh';
 
-export const GRID_CLASS = 'grid grid-cols-[60px_80px_80px_1fr] md:grid-cols-[80px_1fr_130px_130px_160px] px-4';
+/** Phones: bed and person in one column, then the two checks. From `sm` everything is in one line. */
+export const GRID_CLASS = 'grid grid-cols-[minmax(0,1fr)_62px_62px] items-center gap-x-2.5 px-4 sm:grid-cols-[minmax(0,1fr)_150px_52px_52px] sm:gap-x-3.5 lg:grid-cols-[minmax(0,1fr)_190px_132px_138px]';
 
 interface TrackingRowProps {
     patientId: string;
@@ -15,25 +17,34 @@ interface TrackingRowProps {
     setField: EvosBhActions['setField'];
 }
 
-function CheckButton({ isDone, label, onToggle }: { isDone: boolean; label: string; onToggle: () => void }) {
+interface CheckButtonProps {
+    isDone: boolean;
+    icon: IconName;
+    name: string;
+    bedNumber: string;
+    onToggle: () => void;
+}
+
+function CheckButton({ isDone, icon, name, bedNumber, onToggle }: CheckButtonProps) {
     return (
-        <div className="flex justify-center">
-            <button
-                type="button"
-                role="checkbox"
-                aria-checked={isDone}
-                aria-label={label}
-                onClick={onToggle}
-                className={cn(
-                    'size-10 md:size-11 rounded-lg border-2 flex items-center justify-center transition-all active:scale-95',
-                    isDone
-                        ? 'bg-primary border-primary text-white shadow-md shadow-primary/20'
-                        : 'bg-white border-slate-200 text-transparent hover:border-slate-300 hover:bg-slate-50',
-                )}
-            >
-                <Icon name="check" />
-            </button>
-        </div>
+        <button
+            type="button"
+            role="checkbox"
+            aria-checked={isDone}
+            aria-label={`${name} de la cama ${bedNumber}`}
+            title={name}
+            onClick={onToggle}
+            className={cn(
+                'press flex min-h-11 items-center justify-center gap-2 rounded-[13px] font-semibold max-sm:row-span-2 max-sm:min-h-12 lg:justify-start lg:px-3',
+                isDone ? 'bg-primary text-on-primary' : 'bg-fill text-muted hover:bg-fill-strong',
+            )}
+        >
+            <span className="grid place-items-center *:col-start-1 *:row-start-1 *:transition *:duration-160 *:ease-out motion-reduce:*:transition-opacity">
+                <Icon name={icon} size={22} className={cn(isDone && 'opacity-0')} />
+                <Icon name="check" size={22} className={cn(!isDone && 'scale-60 opacity-0')} />
+            </span>
+            <span className="hidden lg:inline">{name}</span>
+        </button>
     );
 }
 
@@ -41,28 +52,32 @@ export const TrackingRow = memo(function TrackingRow({ patientId, bedNumber, dia
     const { bhDone, evosDone, assignedMd } = tracking;
 
     return (
-        <div className={cn(GRID_CLASS, 'items-center py-3 md:py-4 border-b border-slate-100 hover:bg-slate-50 transition-colors')}>
-            <div className="text-center font-bold text-slate-800 text-base">{bedNumber}</div>
-            <div className="hidden md:block font-medium text-base text-slate-700 pr-4 break-words min-w-0">
-                {diagnosis || 'Sin diagnóstico'}
-            </div>
+        <li className={cn(GRID_CLASS, 'py-2.5')}>
+            <h2 className="flex min-w-0 items-baseline gap-3 max-sm:gap-2">
+                <span className="shrink-0 text-xl font-bold tracking-[-0.015em] tabular-nums sm:min-w-12">{bedNumber}</span>
+                <span className="truncate text-muted">{diagnosis || 'Sin diagnóstico'}</span>
+            </h2>
+            <InlineInput
+                value={assignedMd ?? ''}
+                label={`Encargado de la cama ${bedNumber}`}
+                placeholder="Encargado"
+                onSave={(name) => void setField(patientId, 'assignedMd', name || null, assignedMd)}
+                className="min-h-9 w-full min-w-0 rounded-[10px] bg-fill px-3 text-base placeholder:text-muted max-sm:order-1 max-sm:mt-1.5 sm:min-h-10 sm:text-[15px]"
+            />
             <CheckButton
                 isDone={bhDone}
-                label={`Balance de la cama ${bedNumber}`}
+                icon="water_drop"
+                name="Balance"
+                bedNumber={bedNumber}
                 onToggle={() => void setField(patientId, 'bhDone', !bhDone, bhDone)}
             />
             <CheckButton
                 isDone={evosDone}
-                label={`Evolución de la cama ${bedNumber}`}
+                icon="assignment"
+                name="Evolución"
+                bedNumber={bedNumber}
                 onToggle={() => void setField(patientId, 'evosDone', !evosDone, evosDone)}
             />
-            <InlineInput
-                value={assignedMd ?? ''}
-                label={`Encargado de la cama ${bedNumber}`}
-                placeholder="Dr. / Dra."
-                onSave={(name) => void setField(patientId, 'assignedMd', name || null, assignedMd)}
-                className="w-full min-w-0 border border-slate-200 bg-white rounded-md px-2 md:px-3 py-1.5 text-xs md:text-sm text-slate-700 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary transition-colors"
-            />
-        </div>
+        </li>
     );
 });
