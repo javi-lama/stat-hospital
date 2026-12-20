@@ -8,17 +8,20 @@ import { SwipeRow } from '@/ui/SwipeRow';
 import { EditTaskSheet } from './EditTaskSheet';
 import { StepControl } from './StepControl';
 import type { CensusActions } from './useCensus';
+import type { TaskMark } from './useTaskMarks';
 
 interface TaskRowProps {
     task: PatientTask;
     bedNumber: string;
     actions: CensusActions;
+    /** Set for a moment after it appears or changes. */
+    mark?: TaskMark;
 }
 
 const SWIPE_ACTION_CLASS = 'flex flex-col items-center justify-center gap-0.5 text-[13px] font-semibold';
 
 /** One task. Tap the text to edit or delete it, or swipe the row on a phone. */
-export const TaskRow = memo(function TaskRow({ task, bedNumber, actions }: TaskRowProps) {
+export const TaskRow = memo(function TaskRow({ task, bedNumber, actions, mark }: TaskRowProps) {
     const textRef = useRef<HTMLButtonElement>(null);
     const [editAnchor, setEditAnchor] = useState<DOMRect | null>(null);
     const [isConfirmingDelete, setIsConfirmingDelete] = useState(false);
@@ -27,7 +30,7 @@ export const TaskRow = memo(function TaskRow({ task, bedNumber, actions }: TaskR
     const startEditing = () => setEditAnchor(textRef.current?.getBoundingClientRect() ?? null);
 
     return (
-        <li style={{ '--tone': tone } as CSSProperties} className="border-t border-separator">
+        <li style={{ '--tone': tone } as CSSProperties} className={cn('relative border-t border-separator', mark?.isNew && 'animate-enter')}>
             <SwipeRow
                 actions={(
                     <>
@@ -67,6 +70,9 @@ export const TaskRow = memo(function TaskRow({ task, bedNumber, actions }: TaskR
                     />
                 </div>
             </SwipeRow>
+            {mark?.isRemote && (
+                <span key={mark.key} aria-hidden="true" className="pointer-events-none absolute inset-y-0 -inset-x-4 animate-wash bg-primary-soft" />
+            )}
 
             {editAnchor && (
                 <EditTaskSheet

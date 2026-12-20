@@ -11,7 +11,7 @@ import { useCensusFilters } from './useCensusFilters';
 
 export function WardDashboard() {
     const workspace = useWorkspace();
-    const { patients, actions, isLoaded, hasFailed, connection, reload } = workspace.census;
+    const { patients, marks, actions, isLoaded, hasFailed, connection, reload } = workspace.census;
     const filters = useCensusFilters();
     const [isConfigMode, setIsConfigMode] = useState(false);
     const [isAddingBed, setIsAddingBed] = useState(false);
@@ -58,6 +58,7 @@ export function WardDashboard() {
                         patient={patient}
                         actions={cardActions}
                         matches={matches}
+                        marks={marks.get(patient.id)}
                         isConfigMode={isConfigMode}
                         onAddTask={workspace.openNewTask}
                     />

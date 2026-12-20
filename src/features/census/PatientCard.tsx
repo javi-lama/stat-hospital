@@ -9,19 +9,24 @@ import { ProgressRing } from '@/ui/ProgressRing';
 import { TaskRow } from './TaskRow';
 import type { CensusActions } from './useCensus';
 import type { TaskFilter } from './useCensusFilters';
+import type { TaskMark } from './useTaskMarks';
 
 interface PatientCardProps {
     patient: CensusPatient;
     actions: CensusActions;
     /** Active filter, or null to show every task. */
     matches: TaskFilter | null;
+    /** Tasks of this bed that have just changed. */
+    marks?: ReadonlyMap<string, TaskMark>;
     /** Editing beds instead of tasks. */
     isConfigMode: boolean;
     onAddTask: (anchor: DOMRect, patientId: string) => void;
 }
 
 /** One bed. Memoized: checking a task must not render the other cards. */
-export const PatientCard = memo(function PatientCard({ patient, actions, matches, isConfigMode, onAddTask }: PatientCardProps) {
+export const PatientCard = memo(function PatientCard({
+    patient, actions, matches, marks, isConfigMode, onAddTask,
+}: PatientCardProps) {
     const [isConfirmingDelete, setIsConfirmingDelete] = useState(false);
     const { id, bedNumber, diagnosis, tasks } = patient;
 
@@ -80,7 +85,7 @@ export const PatientCard = memo(function PatientCard({ patient, actions, matches
             ) : (
                 <ul>
                     {visibleTasks.map((task) => (
-                        <TaskRow key={task.id} task={task} bedNumber={bedNumber} actions={actions} />
+                        <TaskRow key={task.id} task={task} bedNumber={bedNumber} actions={actions} mark={marks?.get(task.id)} />
                     ))}
                 </ul>
             ))}

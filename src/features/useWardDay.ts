@@ -4,6 +4,8 @@ import { subscribeToWard, type WardRow, type WardTable } from '@/services/realti
 export type Connection = 'connecting' | 'live' | 'offline';
 
 interface WardDayStore<T> {
+    /** The day on screen. Undefined while it loads. */
+    data: T | undefined;
     /** Applies a change to every stored day. Return the same reference to leave a day as it is. */
     update: (change: (data: T, date: string) => T) => void;
     reload: () => Promise<void>;
@@ -82,7 +84,8 @@ export function useWardDay<T>({ name, wardId, date, load, tables, onRow }: WardD
         return () => request.current?.abort();
     }, [date, reload]);
 
-    const handleRow = useEffectEvent((change: WardRow) => onRow(change, { update, reload }));
+    const data = days.get(date);
+    const handleRow = useEffectEvent((change: WardRow) => onRow(change, { data, update, reload }));
     const handleStatus = useEffectEvent((isLive: boolean) => {
         setConnection(isLive ? 'live' : 'offline');
         if (!isLive) {
@@ -106,5 +109,5 @@ export function useWardDay<T>({ name, wardId, date, load, tables, onRow }: WardD
         [name, wardId, tables],
     );
 
-    return { data: days.get(date), hasFailed: failedDate === date, connection, update, reload };
+    return { data, hasFailed: failedDate === date, connection, update, reload };
 }

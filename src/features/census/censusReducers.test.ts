@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { makePatient, makeTask } from '@/test/factories';
-import { applyPending, patchPatient, patchTask, removeTask, setStep, upsertTask } from './censusReducers';
+import { applyPending, describeChange, patchPatient, patchTask, removeTask, setStep, upsertTask } from './censusReducers';
 
 const DAY = '2026-12-19';
 const threeSteps = [
@@ -87,6 +87,18 @@ describe('upsertTask', () => {
         expect(upsertTask(patients, makeTask({ id: 'x', dueDate: '2026-12-20' }), DAY)).toBe(patients);
         expect(upsertTask(patients, makeTask({ id: 'x', patientId: 'other-ward' }), DAY)).toBe(patients);
         expect(upsertTask(patients, makeTask({ id: 't1', dueDate: '2026-12-20' }), DAY)[0]!.tasks).toHaveLength(1);
+    });
+});
+
+describe('describeChange', () => {
+    it('tells a real change from an echo, and ignores other days and wards', () => {
+        const patients = census();
+        const same = patients[0]!.tasks[0]!;
+        expect(describeChange(patients, { ...same }, DAY)).toBeNull();
+        expect(describeChange(patients, setStep(same, 2, true), DAY)).toBe('changed');
+        expect(describeChange(patients, makeTask({ id: 'new' }), DAY)).toBe('added');
+        expect(describeChange(patients, makeTask({ id: 'new', dueDate: '2026-12-20' }), DAY)).toBeNull();
+        expect(describeChange(patients, makeTask({ id: 'new', patientId: 'other-ward' }), DAY)).toBeNull();
     });
 });
 
