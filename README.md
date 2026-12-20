@@ -36,6 +36,8 @@ STAT. centraliza la sala en una interfaz colaborativa de latencia cero. Está co
 
 #### 📱 Experiencia Clínica
 * **Progressive Web App (PWA):** Instalable en iOS y Android. Sin red abre la aplicación, pero nunca guarda datos de pacientes en el equipo.
+* **Modo Noche y Movimiento Reducido:** La interfaz sigue el tema y las preferencias de accesibilidad del dispositivo.
+* **Cambios de Colegas a la Vista:** Una tarea que otra persona crea o actualiza se resalta un momento en pantalla.
 * **UI Liquida:** Grilla responsiva conservadora que evita la colisión visual de datos en pantallas clínicas densas.
 * **Hand-off Inteligente:** Generación automatizada de reportes de guardia compactos, listos para pegar y conformes a estándares de comunicación segura.
 

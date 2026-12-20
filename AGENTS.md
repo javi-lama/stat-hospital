@@ -40,13 +40,18 @@ npm run db:types    # regenerate src/types/database.ts after a migration
 
 - `useWardDay` owns the data of a ward, keyed by day, and reloads on every reconnection. Do not copy it into component state.
 - Optimistic updates undo only their own field or step, never a snapshot of the whole list.
+- `useTaskMarks` highlights a colleague's change for two seconds. A new write to a task must call `noteOwnWrite` or `addingTasks`, or its echo will look like someone else's.
 - Reducers return the same reference when nothing changes. `PatientCard` and `TaskRow` are memoized: pass them stable props.
 - Keep `StrictMode`. Do not add Redux or another state library.
 
 ## Interface
 
 - All visible text is in Spanish, written in the component. Code and comments are in English.
-- Use the `@theme` colors of `src/index.css` (`primary`, `success`…), not hex values.
+- Use the `@theme` colors of `src/index.css` (`primary`, `muted`, `fill`…), not hex values nor Tailwind palettes. Every color needs a night value in the same file, with text contrast of at least 4.5:1 in both.
+- Amber means "not today" or "offline"; red means an error or deleting. Nothing else uses them.
+- Build panels with `Sheet` and menus with `DropdownMenu`: a bottom sheet on phones, a panel next to its button on wider screens.
+- Toasts stay behind an open `Sheet` or dialog. Show the errors of a form inside it.
+- Motion explains a change; it never decorates. Use the `animate-*` tokens, and `src/lib/spring.ts` for what follows a finger. Every animation needs its reduced-motion version. Switching screens and ticking steps never move content.
 - Add a new icon to `src/ui/iconNames.ts` and to `icon_names` in `index.html`. A test compares them.
 - Confirm destructive actions with `ConfirmDialog`, and offer DESHACER.
 - A new external domain must be added to the CSP in `vercel.json`.

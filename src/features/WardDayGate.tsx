@@ -14,7 +14,7 @@ interface WardDayGateProps {
     children: ReactNode;
 }
 
-const BANNER_CLASS = 'mb-4 flex flex-wrap items-center gap-x-2 gap-y-1 rounded-2xl px-4 py-3 font-medium';
+const BANNER_CLASS = 'mt-3 flex flex-wrap items-center gap-x-2 gap-y-1 rounded-2xl px-4 py-3 font-medium';
 
 /** Scroll area of a ward screen, refreshed by pulling down. */
 export function WardDayGate(props: WardDayGateProps) {

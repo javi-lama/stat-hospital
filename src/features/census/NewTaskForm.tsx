@@ -1,5 +1,5 @@
 import { zodResolver } from '@hookform/resolvers/zod';
-import { useId, useState, type CSSProperties } from 'react';
+import { useEffect, useId, useRef, useState, type CSSProperties } from 'react';
 import { useForm, useWatch } from 'react-hook-form';
 import { z } from 'zod';
 import { formatDateForDB, formatDateForUI, formatDayMonth } from '@/lib/dateUtils';
@@ -46,12 +46,18 @@ export function NewTaskForm({
     const [isSaving, setIsSaving] = useState(false);
     // Shown here: toasts stay behind an open dialog.
     const [saveError, setSaveError] = useState<string | null>(null);
+    const footerRef = useRef<HTMLDivElement>(null);
     const { register, handleSubmit, setValue, control, formState: { errors } } = useForm<FormValues>({
         resolver: zodResolver(newTaskSchema),
         defaultValues: { patientId: initialPatientId, type: 'lab', workflow: 'clinical', description: '' },
     });
     // Controlled: the list is empty while a day loads, and the browser would forget the choice.
     const [patientId, workflow] = useWatch({ control, name: ['patientId', 'workflow'] });
+
+    useEffect(() => {
+        // The message makes the form taller: keep it and the button in view.
+        if (saveError) footerRef.current?.scrollIntoView({ block: 'nearest' });
+    }, [saveError]);
 
     const create = async (values: FormValues, date: Date, isCorrectedToToday = false) => {
         if (isSaving) return;
@@ -149,28 +155,30 @@ export function NewTaskForm({
                 <p className="mt-1.5 text-muted">{WORKFLOW_HINT[workflow]}</p>
             </div>
 
-            {saveError && (
-                <p role="alert" className="rounded-[13px] bg-danger-soft px-3.5 py-3 font-medium text-danger">{saveError}</p>
-            )}
+            <div ref={footerRef} className="space-y-3">
+                {saveError && (
+                    <p role="alert" className="rounded-[13px] bg-danger-soft px-3.5 py-3 font-medium text-danger">{saveError}</p>
+                )}
 
-            {isToday ? (
-                <Button type="submit" size="lg" variant="filled" disabled={isSaving} className="w-full">
-                    {isSaving ? 'Guardando…' : 'Crear tarea'}
-                </Button>
-            ) : (
-                <div className="space-y-3">
-                    <p className="flex items-center gap-2 rounded-[13px] bg-warning-soft px-3.5 py-3 font-medium text-warning">
-                        <Icon name="warning" size={20} />
-                        Se guardará en {formatDateForUI(selectedDate)}
-                    </p>
-                    <div className="grid grid-cols-2 gap-2.5">
-                        <Button size="lg" disabled={isSaving} onClick={() => void saveToday()}>Crear para hoy</Button>
-                        <Button size="lg" variant="filled" disabled={isSaving} onClick={() => void saveOnSelectedDate()}>
-                            {`Guardar ${formatDayMonth(selectedDate)}`}
-                        </Button>
+                {isToday ? (
+                    <Button type="submit" size="lg" variant="filled" disabled={isSaving} className="w-full">
+                        {isSaving ? 'Guardando…' : 'Crear tarea'}
+                    </Button>
+                ) : (
+                    <div className="space-y-3">
+                        <p className="flex items-center gap-2 rounded-[13px] bg-warning-soft px-3.5 py-3 font-medium text-warning">
+                            <Icon name="warning" size={20} />
+                            Se guardará en {formatDateForUI(selectedDate)}
+                        </p>
+                        <div className="grid grid-cols-2 gap-2.5">
+                            <Button size="lg" disabled={isSaving} onClick={() => void saveToday()}>Crear para hoy</Button>
+                            <Button size="lg" variant="filled" disabled={isSaving} onClick={() => void saveOnSelectedDate()}>
+                                {`Guardar ${formatDayMonth(selectedDate)}`}
+                            </Button>
+                        </div>
                     </div>
-                </div>
-            )}
+                )}
+            </div>
         </form>
     );
 }

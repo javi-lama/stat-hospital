@@ -50,13 +50,12 @@ export function WardWorkspace({ ward }: { ward: Ward }) {
 
     return (
         <div className="group/frame relative h-dvh overflow-hidden">
-            <div ref={screenRef} className="h-full">
-                <Outlet context={workspace} />
-            </div>
-
             <HeaderBar wardName={ward.name} onNewTask={addTask}>
                 <DateNavigator date={selectedDate} today={today} onMove={moveDate} />
             </HeaderBar>
+            <div ref={screenRef} className="h-full">
+                <Outlet context={workspace} />
+            </div>
             <TabBar onNewTask={addTask} />
 
             {newTask && (
