@@ -138,7 +138,7 @@ describe('UI clinical regressions (SSR markup)', () => {
     it('renders Posible alta badge on discharge_ready beds and Volver a hoy button when not on today', () => {
         const cardHtml = renderToStaticMarkup(
             createElement(PatientCard, {
-                patient: makePatient({ bedNumber: '14', status: 'discharge_ready' }),
+                patient: makePatient({ bedNumber: 'OBSERVACION-12B', status: 'discharge_ready' }),
                 actions: noopActions,
                 matches: null,
                 isConfigMode: false,
@@ -146,6 +146,10 @@ describe('UI clinical regressions (SSR markup)', () => {
             }),
         );
         expect(cardHtml).toContain('Posible alta');
+        expect(cardHtml).toContain('justify-between');
+        expect(cardHtml).toContain('items-center');
+        expect(cardHtml).toContain('OBSERVACION-12B');
+        expect(cardHtml).not.toContain('truncate text-[23px]');
 
         const otherDayNav = renderToStaticMarkup(
             createElement(DateNavigator, {

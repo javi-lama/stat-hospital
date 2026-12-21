@@ -33,7 +33,7 @@ export const PatientCard = memo(function PatientCard({
 }: PatientCardProps) {
     const [isConfirmingDelete, setIsConfirmingDelete] = useState(false);
     const [isConfirmingDischarge, setIsConfirmingDischarge] = useState(false);
-    const bedAnchorRef = useRef<HTMLSpanElement>(null);
+    const bedAnchorRef = useRef<HTMLDivElement>(null);
     const { id, bedNumber, diagnosis, status, tasks } = patient;
     const isDischargeReady = status === 'discharge_ready';
     const isBedEmpty = !diagnosis && tasks.length === 0 && status === 'stable';
@@ -54,10 +54,10 @@ export const PatientCard = memo(function PatientCard({
                                 isRequired
                                 isAlwaysEditing
                                 maxLength={20}
-                                className="max-w-32 text-[23px] leading-tight font-bold tracking-[-0.02em] tabular-nums"
+                                className="text-[23px] leading-tight font-bold tracking-[-0.02em] tabular-nums"
                             />
                         ) : (
-                            <span ref={bedAnchorRef} className="inline-flex max-w-full">
+                            <div ref={bedAnchorRef}>
                                 <DropdownMenu
                                     label={`Cama ${bedNumber}`}
                                     trigger={(props) => (
@@ -65,17 +65,19 @@ export const PatientCard = memo(function PatientCard({
                                             {...props}
                                             type="button"
                                             aria-label={`Cama ${bedNumber}${isDischargeReady ? ', posible alta' : ''}. Opciones de cama`}
-                                            className="press -ml-1.5 inline-flex max-w-full items-center gap-2 rounded-xl px-1.5 py-0.5 text-left hover:bg-fill"
+                                            className="press -mx-1.5 flex w-[calc(100%+0.75rem)] items-center justify-between gap-2 rounded-xl px-1.5 py-0.5 text-left hover:bg-fill"
                                         >
-                                            <span className="truncate text-[23px] leading-tight font-bold tracking-[-0.02em] tabular-nums">
-                                                {bedNumber}
-                                            </span>
-                                            {isDischargeReady && (
-                                                <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-primary-soft px-2.5 py-0.5 text-xs font-semibold text-primary">
-                                                    Posible alta
+                                            <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-1">
+                                                <span className="text-[23px] leading-tight font-bold tracking-[-0.02em] tabular-nums wrap-anywhere">
+                                                    {bedNumber}
                                                 </span>
-                                            )}
-                                            <Icon name="expand_more" size={18} className="shrink-0 text-muted" />
+                                                {isDischargeReady && (
+                                                    <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-primary-soft px-2.5 py-0.5 text-xs font-semibold text-primary">
+                                                        Posible alta
+                                                    </span>
+                                                )}
+                                            </span>
+                                            <Icon name="expand_more" size={20} className="shrink-0 text-muted" />
                                         </button>
                                     )}
                                 >
@@ -100,7 +102,7 @@ export const PatientCard = memo(function PatientCard({
                                         Vaciar cama (alta)…
                                     </MenuItem>
                                 </DropdownMenu>
-                            </span>
+                            </div>
                         )}
                     </h3>
                     <InlineEditableText
