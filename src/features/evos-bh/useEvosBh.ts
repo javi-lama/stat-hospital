@@ -66,7 +66,7 @@ export function useEvosBh(wardId: string, date: string) {
         let next = value;
         try {
             do {
-                await saveTrackingField(patientId, date, field, next);
+                await saveTrackingField(wardId, patientId, date, field, next);
                 confirmed = next;
                 next = pending.current.get(key)?.[field] as DailyTracking[K];
             } while (next !== confirmed);
@@ -80,7 +80,7 @@ export function useEvosBh(wardId: string, date: string) {
             if (Object.keys(rest).length > 0) pending.current.set(key, rest);
             else pending.current.delete(key);
         }
-    }, [date, update]);
+    }, [wardId, date, update]);
 
     return { tracking: data, hasFailed, connection, reload, setField };
 }

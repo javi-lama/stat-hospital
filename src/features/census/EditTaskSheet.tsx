@@ -30,6 +30,7 @@ function EditTaskForm({ task, onSave, onDelete }: EditTaskFormProps) {
                 id={id}
                 data-autofocus
                 rows={2}
+                maxLength={500}
                 value={text}
                 onChange={(event) => setText(event.target.value)}
                 onKeyDown={(event) => {

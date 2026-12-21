@@ -44,6 +44,7 @@ export const PatientCard = memo(function PatientCard({
                             onSave={(value) => void actions.patchBed(patient, 'bedNumber', value)}
                             isRequired
                             isAlwaysEditing={isConfigMode}
+                            maxLength={20}
                             className="max-w-32 text-[23px] leading-tight font-bold tracking-[-0.02em] tabular-nums"
                         />
                     </h3>
@@ -52,6 +53,7 @@ export const PatientCard = memo(function PatientCard({
                         label="Diagnóstico"
                         onSave={(value) => void actions.patchBed(patient, 'diagnosis', value)}
                         isAlwaysEditing={isConfigMode}
+                        maxLength={500}
                         placeholder="Sin diagnóstico"
                         className={isConfigMode ? undefined : 'text-muted'}
                     />

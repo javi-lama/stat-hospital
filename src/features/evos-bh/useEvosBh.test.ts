@@ -86,7 +86,7 @@ describe('useEvosBh (coalescing & field-granular rollback)', () => {
             await Promise.resolve();
         });
         expect(mocks.saveTrackingField).toHaveBeenCalledTimes(2);
-        expect(mocks.saveTrackingField.mock.calls[1]).toEqual(['p1', '2026-12-19', 'bhDone', false]);
+        expect(mocks.saveTrackingField.mock.calls[1]).toEqual(['w1', 'p1', '2026-12-19', 'bhDone', false]);
 
         await act(async () => {
             save2.reject(new Error('Offline'));

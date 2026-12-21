@@ -30,6 +30,7 @@ const COLUMNS = { evosDone: 'evos_done', bhDone: 'bh_done', assignedMd: 'assigne
 
 /** Writes one field only, so that people working on different fields do not overwrite each other. */
 export const saveTrackingField = async <K extends keyof DailyTracking>(
+    wardId: string,
     patientId: string,
     date: string,
     field: K,
@@ -38,7 +39,7 @@ export const saveTrackingField = async <K extends keyof DailyTracking>(
     const { error } = await supabase
         .from('daily_tracking')
         .upsert(
-            { patient_id: patientId, tracking_date: date, [COLUMNS[field]]: value },
+            { ward_id: wardId, patient_id: patientId, tracking_date: date, [COLUMNS[field]]: value },
             { onConflict: 'patient_id,tracking_date' },
         );
     if (error) throw error;

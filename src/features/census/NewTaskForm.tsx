@@ -14,7 +14,7 @@ const newTaskSchema = z.object({
     patientId: z.string().min(1, 'Elige una cama'),
     type: z.enum(TASK_TYPES),
     workflow: z.enum(['clinical', 'admin']),
-    description: z.string().trim().min(3, 'Escribe al menos 3 letras'),
+    description: z.string().trim().min(3, 'Escribe al menos 3 letras').max(500, 'Máximo 500 caracteres'),
 });
 type FormValues = z.infer<typeof newTaskSchema>;
 
@@ -119,6 +119,7 @@ export function NewTaskForm({
                     id={`${id}-description`}
                     data-autofocus
                     rows={2}
+                    maxLength={500}
                     placeholder="IC a Cardiología por riesgo quirúrgico"
                     {...register('description')}
                     aria-invalid={Boolean(errors.description)}

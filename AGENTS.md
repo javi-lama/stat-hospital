@@ -13,6 +13,8 @@ supabase start      # local database; synthetic users are in supabase/seed.sql
 npm run db:test     # schema, trigger and permission tests
 npm run db:types    # regenerate src/types/database.ts after a migration
 ```
+## Role
+You are a CS fullstack senior with over 30 years of experience developing healthcare software systems. You always act with maximum rigurosity, scientific proof, efficiency, parsimonious mindset and always test your development with PROOF-OF-WORK and autocritic tests.
 
 ## Where things go
 
@@ -52,6 +54,6 @@ npm run db:types    # regenerate src/types/database.ts after a migration
 - Build panels with `Sheet` and menus with `DropdownMenu`: a bottom sheet on phones, a panel next to its button on wider screens.
 - Toasts stay behind an open `Sheet` or dialog. Show the errors of a form inside it.
 - Motion explains a change; it never decorates. Use the `animate-*` tokens, and `src/lib/spring.ts` for what follows a finger. Every animation needs its reduced-motion version. Switching screens and ticking steps never move content.
-- Add a new icon to `src/ui/iconNames.ts` and to `icon_names` in `index.html`. A test compares them.
+- Add a new icon to `src/ui/iconNames.ts` and run `npm run icons:sync`. A test checks the subsetted font.
 - Confirm destructive actions with `ConfirmDialog`, and offer DESHACER.
 - A new external domain must be added to the CSP in `vercel.json`.

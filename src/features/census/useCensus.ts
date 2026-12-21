@@ -175,14 +175,14 @@ export function useCensus(wardId: string, date: string) {
     }, [update, showTask, noteOwnWrite]);
 
     const addTask = useCallback(async (task: NewTask) => {
-        const created = await addingTasks(() => attempt(() => createTask(task), 'Error al crear la tarea'));
+        const created = await addingTasks(() => attempt(() => createTask(task, wardId), 'Error al crear la tarea'));
         if (!created) return false;
         noteOwnWrite(created.id);
         showTask(created);
         markTask(created, { isNew: true, isRemote: false });
         toast.success('Tarea creada');
         return true;
-    }, [showTask, addingTasks, noteOwnWrite, markTask]);
+    }, [wardId, showTask, addingTasks, noteOwnWrite, markTask]);
 
     const editTask = useCallback(async (task: PatientTask, description: string) => {
         const setDescription = (from: string, to: string) =>
@@ -275,7 +275,10 @@ export function useCensus(wardId: string, date: string) {
         await reload();
         if (!ok) return;
         undoToast(`Cama ${patient.bedNumber} borrada`, () => addingTasks(async () => {
-            await attempt(() => restoreBed(patient.id), 'Error al restaurar la cama');
+            const restoredNumber = await attempt(() => restoreBed(patient.id), 'Error al restaurar la cama');
+            if (restoredNumber && restoredNumber !== patient.bedNumber) {
+                toast.info(`La cama ${patient.bedNumber} ya estaba ocupada: se restauró como ${restoredNumber}`);
+            }
             await reload();
         }));
     }, [reload, addingTasks]);

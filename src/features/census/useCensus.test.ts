@@ -254,6 +254,19 @@ describe('useCensus (coalescing & partial failure safety)', () => {
         expect(mocks.toastInfo).toHaveBeenCalledWith('No había tareas activas para borrar');
         expect(mocks.toastSuccess).not.toHaveBeenCalled();
 
+        // Undoing a bed deletion restores atomically and notifies if its number had to be suffixed.
+        mocks.removeBed.mockResolvedValueOnce(undefined);
+        mocks.restoreBed.mockResolvedValueOnce('87 (2)');
+        await act(async () => {
+            await hook.current.actions.removeBed(makePatient({ id: 'p1', bedNumber: '87' }));
+        });
+        const undoOptions = mocks.toastSuccess.mock.calls.at(-1)?.[1] as { action?: { onClick?: () => void } } | undefined;
+        await act(async () => {
+            await undoOptions?.action?.onClick?.();
+        });
+        expect(mocks.restoreBed).toHaveBeenCalledWith('p1');
+        expect(mocks.toastInfo).toHaveBeenCalledWith('La cama 87 ya estaba ocupada: se restauró como 87 (2)');
+
         await hook.unmount();
     });
 

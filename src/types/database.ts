@@ -26,13 +26,13 @@ isOneToOne: false
                   ]
                 },"daily_tracking": {
                   Row: {
-                    "assigned_md": string | null,"bh_done": boolean,"evos_done": boolean,"id": string,"patient_id": string,"tracking_date": string,"updated_at": string,"ward_id": string | null
+                    "assigned_md": string | null,"bh_done": boolean,"evos_done": boolean,"id": string,"patient_id": string,"tracking_date": string,"updated_at": string,"ward_id": string
                   }
                   Insert: {
-                    "assigned_md"?: string | null,"bh_done"?: boolean,"evos_done"?: boolean,"id"?: string,"patient_id": string,"tracking_date": string,"updated_at"?: string,"ward_id"?: string | null
+                    "assigned_md"?: string | null,"bh_done"?: boolean,"evos_done"?: boolean,"id"?: string,"patient_id": string,"tracking_date": string,"updated_at"?: string,"ward_id": string
                   }
                   Update: {
-                    "assigned_md"?: string | null,"bh_done"?: boolean,"evos_done"?: boolean,"id"?: string,"patient_id"?: string,"tracking_date"?: string,"updated_at"?: string,"ward_id"?: string | null
+                    "assigned_md"?: string | null,"bh_done"?: boolean,"evos_done"?: boolean,"id"?: string,"patient_id"?: string,"tracking_date"?: string,"updated_at"?: string,"ward_id"?: string
                   }
                   Relationships: [
                     {
@@ -51,13 +51,13 @@ isOneToOne: false
                   ]
                 },"patients": {
                   Row: {
-                    "admission_date": string,"bed_number": string,"created_at": string,"deleted_at": string | null,"diagnosis": string | null,"id": string,"status": Database["public"]['Enums']["patient_status"] | null,"ward_id": string | null
+                    "admission_date": string,"bed_number": string,"created_at": string,"deleted_at": string | null,"diagnosis": string | null,"id": string,"status": Database["public"]['Enums']["patient_status"] | null,"ward_id": string
                   }
                   Insert: {
-                    "admission_date"?: string,"bed_number": string,"created_at"?: string,"deleted_at"?: string | null,"diagnosis"?: string | null,"id"?: string,"status"?: Database["public"]['Enums']["patient_status"] | null,"ward_id"?: string | null
+                    "admission_date"?: string,"bed_number": string,"created_at"?: string,"deleted_at"?: string | null,"diagnosis"?: string | null,"id"?: string,"status"?: Database["public"]['Enums']["patient_status"] | null,"ward_id": string
                   }
                   Update: {
-                    "admission_date"?: string,"bed_number"?: string,"created_at"?: string,"deleted_at"?: string | null,"diagnosis"?: string | null,"id"?: string,"status"?: Database["public"]['Enums']["patient_status"] | null,"ward_id"?: string | null
+                    "admission_date"?: string,"bed_number"?: string,"created_at"?: string,"deleted_at"?: string | null,"diagnosis"?: string | null,"id"?: string,"status"?: Database["public"]['Enums']["patient_status"] | null,"ward_id"?: string
                   }
                   Relationships: [
                     {
@@ -102,13 +102,13 @@ isOneToOne: false
                   ]
                 },"tasks": {
                   Row: {
-                    "category": string | null,"created_at": string,"deleted_at": string | null,"description": string,"due_date": string,"id": string,"is_completed": boolean | null,"patient_id": string,"steps": Json | null,"type": Database["public"]['Enums']["task_type"],"ward_id": string | null,"workflow_type": string | null
+                    "category": string | null,"created_at": string,"deleted_at": string | null,"description": string,"due_date": string,"id": string,"is_completed": boolean | null,"patient_id": string,"steps": Json | null,"type": Database["public"]['Enums']["task_type"],"ward_id": string,"workflow_type": string | null
                   }
                   Insert: {
-                    "category"?: string | null,"created_at"?: string,"deleted_at"?: string | null,"description": string,"due_date"?: string,"id"?: string,"is_completed"?: boolean | null,"patient_id": string,"steps"?: Json | null,"type"?: Database["public"]['Enums']["task_type"],"ward_id"?: string | null,"workflow_type"?: string | null
+                    "category"?: string | null,"created_at"?: string,"deleted_at"?: string | null,"description": string,"due_date"?: string,"id"?: string,"is_completed"?: boolean | null,"patient_id": string,"steps"?: Json | null,"type"?: Database["public"]['Enums']["task_type"],"ward_id": string,"workflow_type"?: string | null
                   }
                   Update: {
-                    "category"?: string | null,"created_at"?: string,"deleted_at"?: string | null,"description"?: string,"due_date"?: string,"id"?: string,"is_completed"?: boolean | null,"patient_id"?: string,"steps"?: Json | null,"type"?: Database["public"]['Enums']["task_type"],"ward_id"?: string | null,"workflow_type"?: string | null
+                    "category"?: string | null,"created_at"?: string,"deleted_at"?: string | null,"description"?: string,"due_date"?: string,"id"?: string,"is_completed"?: boolean | null,"patient_id"?: string,"steps"?: Json | null,"type"?: Database["public"]['Enums']["task_type"],"ward_id"?: string,"workflow_type"?: string | null
                   }
                   Relationships: [
                     {
@@ -127,13 +127,13 @@ isOneToOne: false
                   ]
                 },"tasks_archive": {
                   Row: {
-                    "archive_reason": string,"archived_at": string,"created_at": string,"deleted_at": string | null,"description": string,"due_date": string | null,"id": string,"is_completed": boolean | null,"patient_id": string,"steps": Json | null,"type": string
+                    "archive_reason": string,"archived_at": string,"created_at": string,"deleted_at": string | null,"description": string,"due_date": string | null,"id": string,"is_completed": boolean | null,"patient_id": string,"steps": Json | null,"type": string,"ward_id": string | null
                   }
                   Insert: {
-                    "archive_reason": string,"archived_at"?: string,"created_at": string,"deleted_at"?: string | null,"description": string,"due_date"?: string | null,"id": string,"is_completed"?: boolean | null,"patient_id": string,"steps"?: Json | null,"type": string
+                    "archive_reason": string,"archived_at"?: string,"created_at": string,"deleted_at"?: string | null,"description": string,"due_date"?: string | null,"id": string,"is_completed"?: boolean | null,"patient_id": string,"steps"?: Json | null,"type": string,"ward_id"?: string | null
                   }
                   Update: {
-                    "archive_reason"?: string,"archived_at"?: string,"created_at"?: string,"deleted_at"?: string | null,"description"?: string,"due_date"?: string | null,"id"?: string,"is_completed"?: boolean | null,"patient_id"?: string,"steps"?: Json | null,"type"?: string
+                    "archive_reason"?: string,"archived_at"?: string,"created_at"?: string,"deleted_at"?: string | null,"description"?: string,"due_date"?: string | null,"id"?: string,"is_completed"?: boolean | null,"patient_id"?: string,"steps"?: Json | null,"type"?: string,"ward_id"?: string | null
                   }
                   Relationships: [
                     
@@ -179,6 +179,15 @@ isOneToOne: false
 { Args: { "p_target_date": string,"p_ward_id": string }; Returns: {
               "already_there": number,"imported": number
             }[]
+                           },
+"is_valid_task_steps":
+{ Args: { "p_steps": Json }; Returns: boolean
+                           },
+"lima_today":
+{ Args: Record<PropertyKey, never>; Returns: string
+                           },
+"restore_bed":
+{ Args: { "p_patient_id": string }; Returns: string
                            }
           }
           Enums: {

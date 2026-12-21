@@ -26,3 +26,19 @@ jobs:
           # Only checks that it builds. Vercel uses the real values.
           VITE_SUPABASE_URL: https://example.supabase.co
           VITE_SUPABASE_ANON_KEY: ci
+
+  db:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 2.119.0
+      - run: supabase start -x studio,imgproxy,storage-api,edge-runtime,logflare,vector,supavisor
+      - run: npm run db:test
+      - run: npm run db:types && git diff --exit-code src/types/database.ts

@@ -50,11 +50,12 @@ export interface NewTask {
     dueDate: string;
 }
 
-export const createTask = async (task: NewTask): Promise<PatientTask> => {
+export const createTask = async (task: NewTask, wardId: string): Promise<PatientTask> => {
     const { data, error } = await supabase
         .from('tasks')
         .insert({
             patient_id: task.patientId,
+            ward_id: wardId,
             description: task.description,
             type: task.type,
             due_date: task.dueDate,

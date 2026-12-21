@@ -35,24 +35,12 @@ export default defineConfig(({ command, mode }) => {
           ],
         },
         workbox: {
-          // Only the app and its fonts. Never add a rule for Supabase: ward computers are
+          // Only the app shell and local subset font. Never add a rule for Supabase: ward computers are
           // shared, and patient data must not stay on disk nor be shown out of date.
-          globPatterns: ['**/*.{js,css,html,svg}'],
+          globPatterns: ['**/*.{js,css,html,svg,woff2}'],
           cleanupOutdatedCaches: true,
           // Never hijack direct requests to static files, assets or the service worker itself.
           navigateFallbackDenylist: [/^\/assets\//, /^\/[^/?]+\.[^/]+$/],
-          runtimeCaching: [
-            {
-              urlPattern: /^https:\/\/fonts\.googleapis\.com\//,
-              handler: 'StaleWhileRevalidate',
-              options: { cacheName: 'font-styles' },
-            },
-            {
-              urlPattern: /^https:\/\/fonts\.gstatic\.com\//,
-              handler: 'CacheFirst',
-              options: { cacheName: 'font-files', expiration: { maxEntries: 20, maxAgeSeconds: 31536000 } },
-            },
-          ],
         },
       }),
     ],

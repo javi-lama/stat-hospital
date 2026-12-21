@@ -10,6 +10,7 @@ interface InlineEditableTextProps {
     isRequired?: boolean;
     /** Shows the field at all times, boxed, instead of after a click. */
     isAlwaysEditing: boolean;
+    maxLength?: number;
     placeholder?: string;
     /** For the text and the field: size, weight and color. */
     className?: string;
@@ -17,7 +18,7 @@ interface InlineEditableTextProps {
 
 /** Text that turns into a field when clicked. */
 export function InlineEditableText({
-    value, label, onSave, isRequired, isAlwaysEditing, placeholder, className,
+    value, label, onSave, isRequired, isAlwaysEditing, maxLength, placeholder, className,
 }: InlineEditableTextProps) {
     const [isEditing, setIsEditing] = useState(false);
 
@@ -30,6 +31,7 @@ export function InlineEditableText({
                 onClose={() => setIsEditing(false)}
                 isRequired={isRequired}
                 autoFocus={isEditing}
+                maxLength={maxLength}
                 placeholder={placeholder}
                 className={cn(
                     'w-full rounded-[10px] bg-fill placeholder:text-muted',

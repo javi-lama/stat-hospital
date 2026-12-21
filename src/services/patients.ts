@@ -46,7 +46,12 @@ export const updateBedNumber = (patientId: string, bedNumber: string) =>
 /** Soft delete: tasks and tracking stay in the database and the bed can be restored. */
 export const removeBed = (patientId: string) => updatePatient(patientId, { deleted_at: new Date().toISOString() });
 
-export const restoreBed = (patientId: string) => updatePatient(patientId, { deleted_at: null });
+export const restoreBed = async (patientId: string): Promise<string> => {
+    const { data, error } = await supabase.rpc('restore_bed', { p_patient_id: patientId });
+    if (error) throw error;
+    if (!data) throw new Error('restoreBed: no bed was restored');
+    return data;
+};
 
 export const addBed = async (wardId: string, bedNumber: string): Promise<void> => {
     const { error } = await supabase

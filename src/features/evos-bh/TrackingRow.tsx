@@ -60,6 +60,7 @@ export const TrackingRow = memo(function TrackingRow({ patientId, bedNumber, dia
             <InlineInput
                 value={assignedMd ?? ''}
                 label={`Encargado de la cama ${bedNumber}`}
+                maxLength={120}
                 placeholder="Encargado"
                 onSave={(name) => void setField(patientId, 'assignedMd', name || null, assignedMd)}
                 className="min-h-9 w-full min-w-0 rounded-[10px] bg-fill px-3 text-base placeholder:text-muted max-sm:order-1 max-sm:mt-1.5 sm:min-h-10 sm:text-[15px]"
