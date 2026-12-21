@@ -12,15 +12,19 @@
     "content_copy",
     "delete",
     "description",
+    "door_open",
     "edit",
     "expand_more",
     "healing",
     "logout",
     "more_horiz",
+    "person",
     "radiology",
     "redo",
     "remove",
     "science",
+    "search",
+    "share",
     "stethoscope",
     "swap_horiz",
     "sync",
@@ -30,6 +34,6 @@
     "warning",
     "water_drop"
   ],
-  "sha256": "de29076e6206cbd8b403fef2d7840369f1c67c3179fee106f920d675abab347a",
-  "bytes": 5360
+  "sha256": "f123df3d7ed4f198bbe7bb59d984aa7c173055438b4f09ba91e10b0df10ab3b1",
+  "bytes": 5708
 }

@@ -14,6 +14,8 @@ interface TrackingRowProps {
     bedNumber: string;
     diagnosis: string;
     tracking: DailyTracking;
+    listId?: string;
+    remoteMarkKey?: number;
     setField: EvosBhActions['setField'];
 }
 
@@ -48,11 +50,13 @@ function CheckButton({ isDone, icon, name, bedNumber, onToggle }: CheckButtonPro
     );
 }
 
-export const TrackingRow = memo(function TrackingRow({ patientId, bedNumber, diagnosis, tracking, setField }: TrackingRowProps) {
+export const TrackingRow = memo(function TrackingRow({
+    patientId, bedNumber, diagnosis, tracking, listId, remoteMarkKey, setField,
+}: TrackingRowProps) {
     const { bhDone, evosDone, assignedMd } = tracking;
 
     return (
-        <li className={cn(GRID_CLASS, 'py-2.5')}>
+        <li className={cn(GRID_CLASS, 'relative py-2.5')}>
             <h2 className="flex min-w-0 items-baseline gap-3 max-sm:gap-2">
                 <span className="shrink-0 text-xl font-bold tracking-[-0.015em] tabular-nums sm:min-w-12">{bedNumber}</span>
                 <span className="truncate text-muted">{diagnosis || 'Sin diagnóstico'}</span>
@@ -61,6 +65,7 @@ export const TrackingRow = memo(function TrackingRow({ patientId, bedNumber, dia
                 value={assignedMd ?? ''}
                 label={`Encargado de la cama ${bedNumber}`}
                 maxLength={120}
+                listId={listId}
                 placeholder="Encargado"
                 onSave={(name) => void setField(patientId, 'assignedMd', name || null, assignedMd)}
                 className="min-h-9 w-full min-w-0 rounded-[10px] bg-fill px-3 text-base placeholder:text-muted max-sm:order-1 max-sm:mt-1.5 sm:min-h-10 sm:text-[15px]"
@@ -79,6 +84,9 @@ export const TrackingRow = memo(function TrackingRow({ patientId, bedNumber, dia
                 bedNumber={bedNumber}
                 onToggle={() => void setField(patientId, 'evosDone', !evosDone, evosDone)}
             />
+            {remoteMarkKey !== undefined && (
+                <span key={remoteMarkKey} aria-hidden="true" className="pointer-events-none absolute inset-0 animate-wash bg-primary-soft" />
+            )}
         </li>
     );
 });

@@ -6,7 +6,7 @@ export function useMediaQuery(query: string): boolean {
         media.addEventListener('change', onChange);
         return () => media.removeEventListener('change', onChange);
     }, [query]);
-    return useSyncExternalStore(subscribe, () => window.matchMedia(query).matches);
+    return useSyncExternalStore(subscribe, () => window.matchMedia(query).matches, () => false);
 }
 
 /** Below Tailwind's `sm`: one column, bottom sheets and a tab bar. */

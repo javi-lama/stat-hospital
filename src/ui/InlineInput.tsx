@@ -12,6 +12,7 @@ interface InlineInputProps {
     isRequired?: boolean;
     autoFocus?: boolean;
     maxLength?: number;
+    listId?: string;
     placeholder?: string;
     className?: string;
 }
@@ -20,7 +21,7 @@ interface InlineInputProps {
  * Text field that saves on blur or Enter, and discards on Escape.
  * The draft exists only while typing, so live updates never overwrite it nor are hidden by it.
  */
-export function InlineInput({ value, label, onSave, onClose, isRequired, autoFocus, maxLength, placeholder, className }: InlineInputProps) {
+export function InlineInput({ value, label, onSave, onClose, isRequired, autoFocus, maxLength, listId, placeholder, className }: InlineInputProps) {
     const [draft, setDraft] = useState<string | null>(null);
     const isCancelled = useRef(false);
 
@@ -39,6 +40,7 @@ export function InlineInput({ value, label, onSave, onClose, isRequired, autoFoc
             value={draft ?? value}
             autoFocus={autoFocus}
             maxLength={maxLength}
+            list={listId}
             placeholder={placeholder}
             className={className}
             onChange={(event) => setDraft(event.target.value)}

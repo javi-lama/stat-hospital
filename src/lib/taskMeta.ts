@@ -57,3 +57,10 @@ export const taskStatusText = (steps: TaskStep[]): string => {
     if (!isClinical) return `Falta: ${steps[missing]?.label}`;
     return ['Falta ordenar', 'Ordenado, falta hacer', 'Hecho, falta revisar'][missing] ?? 'Pendiente';
 };
+
+/** Splits pasted or multi-line task input into trimmed descriptions, stripping list bullets. */
+export const parseTaskLines = (raw: string): string[] =>
+    raw
+        .split(/\r?\n/)
+        .map((line) => line.replace(/^\s*[-*•]\s+/, '').trim())
+        .filter((line) => line.length > 0);

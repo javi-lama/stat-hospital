@@ -7,11 +7,20 @@ import { patchTracking, useEvosBh } from './useEvosBh';
 const mocks = vi.hoisted(() => ({
     listTracking: vi.fn(),
     saveTrackingField: vi.fn(),
+    importPreviousAssignments: vi.fn(),
     toastError: vi.fn(),
+    toastSuccess: vi.fn(),
+    toastInfo: vi.fn(),
     onRow: null as ((change: WardRow) => void) | null,
 }));
 
-vi.mock('sonner', () => ({ toast: { error: mocks.toastError } }));
+vi.mock('sonner', () => ({
+    toast: {
+        error: mocks.toastError,
+        success: mocks.toastSuccess,
+        info: mocks.toastInfo,
+    },
+}));
 
 vi.mock('@/services/realtime', () => ({
     subscribeToWard: (_name: string, opts: { onRow: (c: WardRow) => void; onStatus: (live: boolean) => void }) => {
@@ -26,6 +35,7 @@ vi.mock('@/services/tracking', async (importOriginal) => {
         ...actual,
         listTracking: mocks.listTracking,
         saveTrackingField: mocks.saveTrackingField,
+        importPreviousAssignments: mocks.importPreviousAssignments,
     };
 });
 
@@ -149,6 +159,61 @@ describe('useEvosBh (coalescing & field-granular rollback)', () => {
         mocks.listTracking.mockImplementationOnce(() => pauseReload.promise);
         await hook.rerender({ date: '2026-12-19' });
         expect(hook.current.tracking?.get('p1')).toEqual({ bhDone: false, evosDone: true, assignedMd: 'Dra. Sol' });
+
+        await hook.unmount();
+    });
+
+    it('marks remote colleague updates for 2s while suppressing own echoes, and imports previous assignees', async () => {
+        mocks.listTracking.mockResolvedValue(new Map());
+        mocks.saveTrackingField.mockResolvedValue(undefined);
+        const hook = await renderHook(() => useEvosBh('w1', '2026-12-20'));
+
+        // Remote colleague updates p2 -> remoteMarks gets an entry.
+        await act(async () => {
+            mocks.onRow?.({
+                table: 'daily_tracking',
+                row: {
+                    id: 'r2',
+                    patient_id: 'p2',
+                    ward_id: 'w1',
+                    tracking_date: '2026-12-20',
+                    bh_done: true,
+                    evos_done: false,
+                    assigned_md: null,
+                    updated_at: '2026-12-20T12:00:00Z',
+                },
+            });
+        });
+        expect(hook.current.remoteMarks.has('p2')).toBe(true);
+
+        // Own write to p1 followed by echo -> p1 is NOT marked as remote.
+        await act(async () => {
+            await hook.current.setField('p1', 'evosDone', true, false);
+        });
+        await act(async () => {
+            mocks.onRow?.({
+                table: 'daily_tracking',
+                row: {
+                    id: 'r1',
+                    patient_id: 'p1',
+                    ward_id: 'w1',
+                    tracking_date: '2026-12-20',
+                    bh_done: false,
+                    evos_done: true,
+                    assigned_md: null,
+                    updated_at: '2026-12-20T12:00:01Z',
+                },
+            });
+        });
+        expect(hook.current.remoteMarks.has('p1')).toBe(false);
+
+        // Import previous day assignees.
+        mocks.importPreviousAssignments.mockResolvedValueOnce(3);
+        await act(async () => {
+            await hook.current.importAssignments();
+        });
+        expect(mocks.importPreviousAssignments).toHaveBeenCalledWith('w1', '2026-12-20');
+        expect(mocks.toastSuccess).toHaveBeenCalledWith('Encargados copiados de ayer: 3');
 
         await hook.unmount();
     });

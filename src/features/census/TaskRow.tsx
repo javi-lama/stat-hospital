@@ -5,7 +5,6 @@ import type { PatientTask } from '@/types/domain';
 import { ConfirmDialog } from '@/ui/ConfirmDialog';
 import { Icon } from '@/ui/Icon';
 import { SwipeRow } from '@/ui/SwipeRow';
-import { EditTaskSheet } from './EditTaskSheet';
 import { StepControl } from './StepControl';
 import type { CensusActions } from './useCensus';
 import type { TaskMark } from './useTaskMarks';
@@ -16,18 +15,21 @@ interface TaskRowProps {
     actions: CensusActions;
     /** Set for a moment after it appears or changes. */
     mark?: TaskMark;
+    onEdit?: (anchor: DOMRect, task: PatientTask, bedNumber: string) => void;
 }
 
 const SWIPE_ACTION_CLASS = 'flex flex-col items-center justify-center gap-0.5 text-[13px] font-semibold';
 
 /** One task. Tap the text to edit or delete it, or swipe the row on a phone. */
-export const TaskRow = memo(function TaskRow({ task, bedNumber, actions, mark }: TaskRowProps) {
+export const TaskRow = memo(function TaskRow({ task, bedNumber, actions, mark, onEdit }: TaskRowProps) {
     const textRef = useRef<HTMLButtonElement>(null);
-    const [editAnchor, setEditAnchor] = useState<DOMRect | null>(null);
     const [isConfirmingDelete, setIsConfirmingDelete] = useState(false);
     const { icon, tone } = TASK_META[task.type];
 
-    const startEditing = () => setEditAnchor(textRef.current?.getBoundingClientRect() ?? null);
+    const startEditing = () => {
+        const rect = textRef.current?.getBoundingClientRect();
+        if (rect) onEdit?.(rect, task, bedNumber);
+    };
 
     return (
         <li style={{ '--tone': tone } as CSSProperties} className={cn('relative border-t border-separator', mark?.isNew && 'animate-enter')}>
@@ -74,16 +76,6 @@ export const TaskRow = memo(function TaskRow({ task, bedNumber, actions, mark }:
                 <span key={mark.key} aria-hidden="true" className="pointer-events-none absolute inset-y-0 -inset-x-4 animate-wash bg-primary-soft" />
             )}
 
-            {editAnchor && (
-                <EditTaskSheet
-                    task={task}
-                    bedNumber={bedNumber}
-                    anchor={editAnchor}
-                    onSave={(description) => void actions.editTask(task, description)}
-                    onDelete={() => setIsConfirmingDelete(true)}
-                    onClose={() => setEditAnchor(null)}
-                />
-            )}
             {isConfirmingDelete && (
                 <ConfirmDialog
                     title="¿Borrar esta tarea?"

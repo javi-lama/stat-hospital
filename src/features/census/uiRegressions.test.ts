@@ -3,15 +3,21 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 import { WardDayGate } from '@/features/WardDayGate';
 import { TrackingStat } from '@/features/evos-bh/TrackingStat';
+import { DateNavigator } from '@/layout/DateNavigator';
+import { parseTaskLines } from '@/lib/taskMeta';
 import { makePatient, makeTask } from '@/test/factories';
 import { InlineEditableText } from '@/ui/InlineEditableText';
+import { Sheet } from '@/ui/Sheet';
+import { EditTaskForm } from './EditTaskSheet';
 import { NewTaskForm } from './NewTaskForm';
+import { PatientCard } from './PatientCard';
 import { TaskRow } from './TaskRow';
 import type { CensusActions } from './useCensus';
 
 const noopActions: CensusActions = {
     toggleStep: vi.fn(),
     addTask: vi.fn(),
+    addTasks: vi.fn(),
     editTask: vi.fn(),
     removeTask: vi.fn(),
     clearTasks: vi.fn(),
@@ -19,6 +25,9 @@ const noopActions: CensusActions = {
     patchBed: vi.fn(),
     addBed: vi.fn(),
     removeBed: vi.fn(),
+    toggleDischargeReady: vi.fn(),
+    dischargeBed: vi.fn(),
+    moveBed: vi.fn(),
 };
 
 describe('UI clinical regressions (SSR markup)', () => {
@@ -86,5 +95,84 @@ describe('UI clinical regressions (SSR markup)', () => {
         );
         expect(today).toContain('Crear tarea');
         expect(today).not.toContain('Se guardará en');
+    });
+
+    it('keeps top clearance inside Sheet scroll body so focus outlines never clip', () => {
+        const anchor = { left: 0, right: 0, top: 0, bottom: 0, width: 0, height: 0 } as DOMRect;
+        const html = renderToStaticMarkup(
+            createElement(Sheet, { title: 'Editar tarea', anchor, onClose: () => undefined, children: createElement('textarea') }),
+        );
+        expect(html).toContain('overflow-y-auto');
+        expect(html).toContain('pt-1.5');
+    });
+
+    it('renders category, workflow, bed, date, and postpone controls in EditTaskForm', () => {
+        const today = new Date();
+        const todayStr = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
+        const html = renderToStaticMarkup(
+            createElement(EditTaskForm, {
+                task: makeTask({ id: 't1', patientId: 'p1', description: 'Hemocultivo', dueDate: todayStr }),
+                patients: [makePatient({ id: 'p1', bedNumber: '1' }), makePatient({ id: 'p2', bedNumber: '2' })],
+                onSave: async () => true,
+                onDelete: () => undefined,
+            }),
+        );
+        expect(html).toContain('Categoría');
+        expect(html).toContain('Seguimiento');
+        expect(html).toContain('Cama 1');
+        expect(html).toContain('Cama 2');
+        expect(html).toContain('Pasar a mañana');
+        expect(html).toContain('type="date"');
+
+        const otherDayHtml = renderToStaticMarkup(
+            createElement(EditTaskForm, {
+                task: makeTask({ id: 't1', patientId: 'p1', description: 'Hemocultivo', dueDate: '2026-01-15' }),
+                patients: [makePatient({ id: 'p1', bedNumber: '1' })],
+                onSave: async () => true,
+                onDelete: () => undefined,
+            }),
+        );
+        expect(otherDayHtml).toContain('+1 día');
+    });
+
+    it('renders Posible alta badge on discharge_ready beds and Volver a hoy button when not on today', () => {
+        const cardHtml = renderToStaticMarkup(
+            createElement(PatientCard, {
+                patient: makePatient({ bedNumber: '14', status: 'discharge_ready' }),
+                actions: noopActions,
+                matches: null,
+                isConfigMode: false,
+                onAddTask: () => undefined,
+            }),
+        );
+        expect(cardHtml).toContain('Posible alta');
+
+        const otherDayNav = renderToStaticMarkup(
+            createElement(DateNavigator, {
+                date: new Date(2026, 11, 19, 12, 0),
+                today: '2026-12-20',
+                onMove: () => undefined,
+                onToday: () => undefined,
+            }),
+        );
+        expect(otherDayNav).toContain('Volver a hoy');
+
+        const todayNav = renderToStaticMarkup(
+            createElement(DateNavigator, {
+                date: new Date(2026, 11, 20, 12, 0),
+                today: '2026-12-20',
+                onMove: () => undefined,
+                onToday: () => undefined,
+            }),
+        );
+        expect(todayNav).not.toContain('Volver a hoy');
+    });
+
+    it('parses multi-line task lists cleanly and strips list markers', () => {
+        expect(parseTaskLines('  - Hemograma\n* Rx de tórax\n\n• AGA y electrolitos  ')).toEqual([
+            'Hemograma',
+            'Rx de tórax',
+            'AGA y electrolitos',
+        ]);
     });
 });

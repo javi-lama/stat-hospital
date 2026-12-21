@@ -67,6 +67,21 @@ export const createTask = async (task: NewTask, wardId: string): Promise<Patient
     return mapTaskRow(data);
 };
 
+export const createTasks = async (tasks: NewTask[], wardId: string): Promise<PatientTask[]> => {
+    const rows = tasks.map((task) => ({
+        patient_id: task.patientId,
+        ward_id: wardId,
+        description: task.description,
+        type: task.type,
+        due_date: task.dueDate,
+        steps: toJson(buildInitialSteps(task.workflow)),
+    }));
+    const { data, error } = await supabase.from('tasks').insert(rows).select(TASK_COLUMNS);
+    if (error) throw error;
+    assertUpdated(data, 'createTasks');
+    return data.map(mapTaskRow);
+};
+
 const updateTask = async (
     taskId: string,
     patch: Database['public']['Tables']['tasks']['Update'],
@@ -79,8 +94,23 @@ const updateTask = async (
 export const updateTaskSteps = (taskId: string, steps: TaskStep[]): Promise<PatientTask> =>
     updateTask(taskId, { steps: toJson(steps), is_completed: steps.every((step) => step.value) });
 
-export const updateTaskDescription = (taskId: string, description: string): Promise<PatientTask> =>
-    updateTask(taskId, { description });
+export interface TaskEdit {
+    patientId: string;
+    description: string;
+    type: TaskType;
+    steps: TaskStep[];
+    dueDate: string;
+}
+
+export const saveTaskEdit = (taskId: string, edit: TaskEdit): Promise<PatientTask> =>
+    updateTask(taskId, {
+        patient_id: edit.patientId,
+        description: edit.description,
+        type: edit.type,
+        steps: toJson(edit.steps),
+        is_completed: edit.steps.every((step) => step.value),
+        due_date: edit.dueDate,
+    });
 
 export const restoreTask = (taskId: string): Promise<PatientTask> => updateTask(taskId, { deleted_at: null });
 

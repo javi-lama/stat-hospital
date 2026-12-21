@@ -1,5 +1,5 @@
 begin;
-select plan(76);
+select plan(93);
 
 insert into public.wards (id, name) values
   ('11111111-1111-1111-1111-111111111111', 'Test A'),
@@ -27,6 +27,14 @@ select throws_ok($$select * from public.import_pending_tasks('11111111-1111-1111
 select throws_ok($$select public.restore_bed('33333333-3333-3333-3333-333333333333')$$,
   '42501', null, 'anon cannot restore beds');
 select throws_ok('select public.lima_today()', '42501', null, 'anon cannot call lima_today');
+select throws_ok($$select public.discharge_bed('33333333-3333-3333-3333-333333333333')$$,
+  '42501', null, 'anon cannot discharge_bed');
+select throws_ok($$select public.undo_discharge_bed('33333333-3333-3333-3333-333333333333', '33333333-3333-3333-3333-333333333334')$$,
+  '42501', null, 'anon cannot undo_discharge_bed');
+select throws_ok($$select public.move_patient_bed('33333333-3333-3333-3333-333333333333', '99')$$,
+  '42501', null, 'anon cannot move_patient_bed');
+select throws_ok($$select public.import_previous_assignments('11111111-1111-1111-1111-111111111111', current_date)$$,
+  '42501', null, 'anon cannot import_previous_assignments');
 
 -- Access: authenticated -----------------------------------------------------
 set local role authenticated;
@@ -166,6 +174,55 @@ select is(
   (select deleted_at is null from public.tasks where id = '99999999-9999-9999-9999-999999999996'),
   true,
   'clear_ward_day leaves tasks of soft-deleted beds untouched');
+
+-- Clinical workflow RPCs (discharge, undo, swap/move, import assignments) ----
+insert into public.patients (id, ward_id, bed_number, diagnosis, status) values
+  ('33333333-3333-3333-3333-333333333340', '11111111-1111-1111-1111-111111111111', '20', 'NAC resuelta', 'discharge_ready');
+insert into public.tasks (id, patient_id, description, due_date) values
+  ('99999999-9999-9999-9999-999999999980', '33333333-3333-3333-3333-333333333340', 'Epicrisis', public.lima_today());
+
+select lives_ok($$select public.discharge_bed('33333333-3333-3333-3333-333333333340')$$,
+  'discharge_bed archives the episode and creates a clean replacement bed');
+select is((select deleted_at is not null from public.patients where id = '33333333-3333-3333-3333-333333333340'),
+  true, 'discharge_bed soft-deletes the outgoing patient');
+select is((select count(*)::int from public.patients where ward_id = '11111111-1111-1111-1111-111111111111' and bed_number = '20' and deleted_at is null and diagnosis = '' and status = 'stable' and id <> '33333333-3333-3333-3333-333333333340'),
+  1, 'discharge_bed opens a clean active bed with the same bed_number');
+
+select is(
+  public.undo_discharge_bed(
+    '33333333-3333-3333-3333-333333333340',
+    (select id from public.patients where ward_id = '11111111-1111-1111-1111-111111111111' and bed_number = '20' and deleted_at is null)
+  ),
+  '20',
+  'undo_discharge_bed removes empty replacement bed and restores original bed_number');
+select is((select deleted_at is null from public.patients where id = '33333333-3333-3333-3333-333333333340'),
+  true, 'undo_discharge_bed restores original patient');
+
+select is(public.move_patient_bed('33333333-3333-3333-3333-333333333340', '21'), false,
+  'move_patient_bed moves to a free number and returns false');
+select is((select bed_number from public.patients where id = '33333333-3333-3333-3333-333333333340'),
+  '21', 'move_patient_bed updates bed_number');
+select is(public.move_patient_bed('33333333-3333-3333-3333-333333333340', '2'), true,
+  'move_patient_bed swaps with occupied active bed and returns true');
+select results_eq(
+  $$select id, bed_number from public.patients where id in ('33333333-3333-3333-3333-333333333340', '33333333-3333-3333-3333-333333333334') order by id$$,
+  $$values ('33333333-3333-3333-3333-333333333334'::uuid, '21'), ('33333333-3333-3333-3333-333333333340'::uuid, '2')$$,
+  'swap exchanges bed numbers cleanly without colliding with unique index');
+select throws_ok($$select public.move_patient_bed('33333333-3333-3333-3333-333333333340', '   ')$$,
+  '23514', null, 'move_patient_bed rejects blank bed numbers');
+
+insert into public.daily_tracking (patient_id, tracking_date, assigned_md) values
+  ('33333333-3333-3333-3333-333333333340', public.lima_today() - 1, 'Dr. Vega'),
+  ('33333333-3333-3333-3333-333333333334', public.lima_today() - 1, 'Dra. Paz'),
+  ('33333333-3333-3333-3333-333333333334', public.lima_today(), 'Dr. Actual');
+select is(public.import_previous_assignments('11111111-1111-1111-1111-111111111111', public.lima_today()), 1,
+  'import_previous_assignments copies missing assignees without overwriting existing ones');
+select results_eq(
+  $$select patient_id, assigned_md from public.daily_tracking where tracking_date = public.lima_today() and patient_id in ('33333333-3333-3333-3333-333333333334', '33333333-3333-3333-3333-333333333340') order by patient_id$$,
+  $$values ('33333333-3333-3333-3333-333333333334'::uuid, 'Dr. Actual'), ('33333333-3333-3333-3333-333333333340'::uuid, 'Dr. Vega')$$,
+  'imported and existing assignees match expected values');
+select is(public.import_previous_assignments('11111111-1111-1111-1111-111111111111', public.lima_today()), 0,
+  'import_previous_assignments is idempotent');
 
 -- Dates and maintenance -----------------------------------------------------
 reset role;

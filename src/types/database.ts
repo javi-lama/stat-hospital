@@ -175,10 +175,16 @@ isOneToOne: false
               "cleared_count": number,"deleted_at": string
             }[]
                            },
+"discharge_bed":
+{ Args: { "p_patient_id": string }; Returns: string
+                           },
 "import_pending_tasks":
 { Args: { "p_target_date": string,"p_ward_id": string }; Returns: {
               "already_there": number,"imported": number
             }[]
+                           },
+"import_previous_assignments":
+{ Args: { "p_target_date": string,"p_ward_id": string }; Returns: number
                            },
 "is_valid_task_steps":
 { Args: { "p_steps": Json }; Returns: boolean
@@ -186,8 +192,14 @@ isOneToOne: false
 "lima_today":
 { Args: Record<PropertyKey, never>; Returns: string
                            },
+"move_patient_bed":
+{ Args: { "p_patient_id": string,"p_target_bed_number": string }; Returns: boolean
+                           },
 "restore_bed":
 { Args: { "p_patient_id": string }; Returns: string
+                           },
+"undo_discharge_bed":
+{ Args: { "p_new_patient_id": string,"p_previous_patient_id": string }; Returns: string
                            }
           }
           Enums: {

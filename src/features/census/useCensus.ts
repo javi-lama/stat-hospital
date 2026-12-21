@@ -3,24 +3,30 @@ import { toast } from 'sonner';
 import { useWardDay } from '@/features/useWardDay';
 import {
     addBed,
+    dischargeBed,
     getWardCensus,
     isDuplicateBedError,
+    movePatientBed,
     removeBed,
     restoreBed,
+    undoDischargeBed,
     updateBedNumber,
     updateDiagnosis,
+    updatePatientStatus,
 } from '@/services/patients';
 import {
     clearDay,
     createTask,
+    createTasks,
     deleteTask,
     importPendingFromPreviousDay,
     mapTaskRow,
     restoreDay,
     restoreTask,
-    updateTaskDescription,
+    saveTaskEdit,
     updateTaskSteps,
     type NewTask,
+    type TaskEdit,
 } from '@/services/tasks';
 import type { CensusPatient, PatientTask } from '@/types/domain';
 import {
@@ -184,18 +190,31 @@ export function useCensus(wardId: string, date: string) {
         return true;
     }, [wardId, showTask, addingTasks, noteOwnWrite, markTask]);
 
-    const editTask = useCallback(async (task: PatientTask, description: string) => {
-        const setDescription = (from: string, to: string) =>
-            update((patients) => patchTask(patients, task.id, (t) =>
-                (t.description === from ? { ...t, description: to } : t)));
+    const addTasks = useCallback(async (tasks: NewTask[]) => {
+        const created = await addingTasks(() => attempt(() => createTasks(tasks, wardId), 'Error al crear las tareas'));
+        if (!created) return false;
+        for (const item of created) {
+            noteOwnWrite(item.id);
+            showTask(item);
+            markTask(item, { isNew: true, isRemote: false });
+        }
+        toast.success(created.length === 1 ? 'Tarea creada' : `Tareas creadas: ${created.length}`);
+        return true;
+    }, [wardId, showTask, addingTasks, noteOwnWrite, markTask]);
 
-        setDescription(task.description, description);
+    const editTask = useCallback(async (task: PatientTask, edit: TaskEdit): Promise<boolean> => {
         noteOwnWrite(task.id);
-        const saved = await attempt(() => updateTaskDescription(task.id, description), 'Error al actualizar la tarea');
-        noteOwnWrite(task.id);
-        if (saved) toast.success('Tarea actualizada');
-        else setDescription(description, task.description);
-    }, [update, noteOwnWrite]);
+        try {
+            const saved = await saveTaskEdit(task.id, edit);
+            noteOwnWrite(task.id);
+            showTask(saved);
+            toast.success('Tarea actualizada');
+            return true;
+        } catch (error) {
+            console.error('Error al actualizar la tarea', error);
+            return false;
+        }
+    }, [showTask, noteOwnWrite]);
 
     const removeTaskWithUndo = useCallback(async (task: PatientTask) => {
         update((patients) => removeTask(patients, task.id));
@@ -283,9 +302,63 @@ export function useCensus(wardId: string, date: string) {
         }));
     }, [reload, addingTasks]);
 
+    const toggleDischargeReady = useCallback(async (patient: CensusPatient) => {
+        const nextStatus = patient.status === 'discharge_ready' ? 'stable' : 'discharge_ready';
+        update((patients) => patchPatient(patients, patient.id, { status: nextStatus }));
+        const ok = await attempt(async () => {
+            await updatePatientStatus(patient.id, nextStatus);
+            return true;
+        }, 'Error al actualizar el estado de la cama');
+        if (ok) {
+            toast.success(
+                nextStatus === 'discharge_ready'
+                    ? `Cama ${patient.bedNumber}: posible alta`
+                    : `Cama ${patient.bedNumber}: sin posible alta`,
+            );
+        } else {
+            update((patients) => patchPatient(patients, patient.id, { status: patient.status }, { status: nextStatus }));
+        }
+    }, [update]);
+
+    const dischargeBedWithUndo = useCallback(async (patient: CensusPatient) => {
+        const newPatientId = await addingTasks(() => attempt(
+            () => dischargeBed(patient.id),
+            'Error al vaciar la cama',
+        ));
+        await reload();
+        if (!newPatientId) return;
+        undoToast(`Alta en cama ${patient.bedNumber}: cama libre`, () => addingTasks(async () => {
+            const restoredNumber = await attempt(
+                () => undoDischargeBed(patient.id, newPatientId),
+                'Error al deshacer el alta',
+            );
+            if (restoredNumber && restoredNumber !== patient.bedNumber) {
+                toast.info(`La cama ${patient.bedNumber} ya tiene tareas: el paciente anterior se restauró en ${restoredNumber}`);
+            }
+            await reload();
+        }));
+    }, [reload, addingTasks]);
+
+    const moveBed = useCallback(async (patient: CensusPatient, targetBedNumber: string): Promise<boolean> => {
+        const target = targetBedNumber.trim();
+        if (!target || target === patient.bedNumber) return true;
+        try {
+            const swapped = await movePatientBed(patient.id, target);
+            await reload();
+            toast.success(swapped
+                ? `Camas ${patient.bedNumber} y ${target} intercambiadas`
+                : `Paciente trasladado a la cama ${target}`);
+            return true;
+        } catch (error) {
+            console.error('Error al trasladar la cama', error);
+            return false;
+        }
+    }, [reload]);
+
     const actions = useMemo(() => ({
         toggleStep,
         addTask,
+        addTasks,
         editTask,
         removeTask: removeTaskWithUndo,
         clearTasks,
@@ -293,9 +366,13 @@ export function useCensus(wardId: string, date: string) {
         patchBed,
         addBed: addBedNumber,
         removeBed: removeBedWithUndo,
+        toggleDischargeReady,
+        dischargeBed: dischargeBedWithUndo,
+        moveBed,
     }), [
-        toggleStep, addTask, editTask, removeTaskWithUndo, clearTasks,
-        importPending, patchBed, addBedNumber, removeBedWithUndo,
+        toggleStep, addTask, addTasks, editTask, removeTaskWithUndo, clearTasks,
+        importPending, patchBed, addBedNumber, removeBedWithUndo, toggleDischargeReady,
+        dischargeBedWithUndo, moveBed,
     ]);
 
     return {

@@ -1,9 +1,11 @@
-import { memo, useState } from 'react';
+import { memo, useRef, useState } from 'react';
 import { cn } from '@/lib/cn';
 import { calculateTaskProgress } from '@/lib/progressUtils';
-import type { CensusPatient } from '@/types/domain';
+import type { CensusPatient, PatientTask } from '@/types/domain';
 import { IconButton } from '@/ui/Button';
 import { ConfirmDialog } from '@/ui/ConfirmDialog';
+import { DropdownMenu, MenuItem } from '@/ui/DropdownMenu';
+import { Icon } from '@/ui/Icon';
 import { InlineEditableText } from '@/ui/InlineEditableText';
 import { ProgressRing } from '@/ui/ProgressRing';
 import { TaskRow } from './TaskRow';
@@ -21,14 +23,20 @@ interface PatientCardProps {
     /** Editing beds instead of tasks. */
     isConfigMode: boolean;
     onAddTask: (anchor: DOMRect, patientId: string) => void;
+    onEditTask?: (anchor: DOMRect, task: PatientTask, bedNumber: string) => void;
+    onOpenMoveBed?: (anchor: DOMRect, patient: CensusPatient) => void;
 }
 
 /** One bed. Memoized: checking a task must not render the other cards. */
 export const PatientCard = memo(function PatientCard({
-    patient, actions, matches, marks, isConfigMode, onAddTask,
+    patient, actions, matches, marks, isConfigMode, onAddTask, onEditTask, onOpenMoveBed,
 }: PatientCardProps) {
     const [isConfirmingDelete, setIsConfirmingDelete] = useState(false);
-    const { id, bedNumber, diagnosis, tasks } = patient;
+    const [isConfirmingDischarge, setIsConfirmingDischarge] = useState(false);
+    const bedAnchorRef = useRef<HTMLSpanElement>(null);
+    const { id, bedNumber, diagnosis, status, tasks } = patient;
+    const isDischargeReady = status === 'discharge_ready';
+    const isBedEmpty = !diagnosis && tasks.length === 0 && status === 'stable';
 
     const visibleTasks = matches ? tasks.filter(matches) : tasks;
     const { percentage, completedSteps, totalSteps } = calculateTaskProgress(tasks); // of the whole bed, filtered or not
@@ -38,15 +46,62 @@ export const PatientCard = memo(function PatientCard({
             <header className="flex items-center gap-3 pb-2.5">
                 <div className={cn('min-w-0 flex-1', isConfigMode ? 'space-y-2 pt-1' : 'space-y-0.5')}>
                     <h3>
-                        <InlineEditableText
-                            value={bedNumber}
-                            label="Número de cama"
-                            onSave={(value) => void actions.patchBed(patient, 'bedNumber', value)}
-                            isRequired
-                            isAlwaysEditing={isConfigMode}
-                            maxLength={20}
-                            className="max-w-32 text-[23px] leading-tight font-bold tracking-[-0.02em] tabular-nums"
-                        />
+                        {isConfigMode ? (
+                            <InlineEditableText
+                                value={bedNumber}
+                                label="Número de cama"
+                                onSave={(value) => void actions.patchBed(patient, 'bedNumber', value)}
+                                isRequired
+                                isAlwaysEditing
+                                maxLength={20}
+                                className="max-w-32 text-[23px] leading-tight font-bold tracking-[-0.02em] tabular-nums"
+                            />
+                        ) : (
+                            <span ref={bedAnchorRef} className="inline-flex max-w-full">
+                                <DropdownMenu
+                                    label={`Cama ${bedNumber}`}
+                                    trigger={(props) => (
+                                        <button
+                                            {...props}
+                                            type="button"
+                                            aria-label={`Cama ${bedNumber}${isDischargeReady ? ', posible alta' : ''}. Opciones de cama`}
+                                            className="press -ml-1.5 inline-flex max-w-full items-center gap-2 rounded-xl px-1.5 py-0.5 text-left hover:bg-fill"
+                                        >
+                                            <span className="truncate text-[23px] leading-tight font-bold tracking-[-0.02em] tabular-nums">
+                                                {bedNumber}
+                                            </span>
+                                            {isDischargeReady && (
+                                                <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-primary-soft px-2.5 py-0.5 text-xs font-semibold text-primary">
+                                                    Posible alta
+                                                </span>
+                                            )}
+                                            <Icon name="expand_more" size={18} className="shrink-0 text-muted" />
+                                        </button>
+                                    )}
+                                >
+                                    <MenuItem icon="door_open" onSelect={() => void actions.toggleDischargeReady(patient)}>
+                                        {isDischargeReady ? 'Quitar posible alta' : 'Marcar posible alta'}
+                                    </MenuItem>
+                                    <MenuItem
+                                        icon="swap_horiz"
+                                        onSelect={() => {
+                                            const rect = bedAnchorRef.current?.getBoundingClientRect();
+                                            if (rect) onOpenMoveBed?.(rect, patient);
+                                        }}
+                                    >
+                                        Trasladar de cama…
+                                    </MenuItem>
+                                    <MenuItem
+                                        icon="redo"
+                                        isDestructive
+                                        isDisabled={isBedEmpty}
+                                        onSelect={() => setIsConfirmingDischarge(true)}
+                                    >
+                                        Vaciar cama (alta)…
+                                    </MenuItem>
+                                </DropdownMenu>
+                            </span>
+                        )}
                     </h3>
                     <InlineEditableText
                         value={diagnosis}
@@ -87,7 +142,14 @@ export const PatientCard = memo(function PatientCard({
             ) : (
                 <ul>
                     {visibleTasks.map((task) => (
-                        <TaskRow key={task.id} task={task} bedNumber={bedNumber} actions={actions} mark={marks?.get(task.id)} />
+                        <TaskRow
+                            key={task.id}
+                            task={task}
+                            bedNumber={bedNumber}
+                            actions={actions}
+                            mark={marks?.get(task.id)}
+                            onEdit={onEditTask}
+                        />
                     ))}
                 </ul>
             ))}
@@ -99,6 +161,15 @@ export const PatientCard = memo(function PatientCard({
                     confirmLabel="Borrar cama"
                     onConfirm={() => void actions.removeBed(patient)}
                     onClose={() => setIsConfirmingDelete(false)}
+                />
+            )}
+            {isConfirmingDischarge && (
+                <ConfirmDialog
+                    title={`¿Dar de alta en la cama ${bedNumber}?`}
+                    message="Se archivará este paciente con sus tareas y la cama quedará libre para un nuevo ingreso. Podrás deshacerlo durante unos segundos."
+                    confirmLabel="Vaciar cama"
+                    onConfirm={() => void actions.dischargeBed(patient)}
+                    onClose={() => setIsConfirmingDischarge(false)}
                 />
             )}
         </article>

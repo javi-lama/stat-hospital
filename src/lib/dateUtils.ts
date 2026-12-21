@@ -15,6 +15,12 @@ export const addDays = (date: Date, days: number): Date => {
     return result;
 };
 
+/** Parses YYYY-MM-DD into a local calendar Date without UTC shift. */
+export const parseLocalDate = (ymd: string): Date => {
+    const [y = 1970, m = 1, d = 1] = ymd.split('-').map(Number);
+    return new Date(y, m - 1, d, 12, 0, 0);
+};
+
 /** "19 dic" */
 export const formatDayMonth = (date: Date): string =>
     date.toLocaleDateString('es-ES', { day: 'numeric', month: 'short' });

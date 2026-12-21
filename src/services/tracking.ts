@@ -44,3 +44,13 @@ export const saveTrackingField = async <K extends keyof DailyTracking>(
         );
     if (error) throw error;
 };
+
+/** Copies yesterday's non-empty assignees for active beds without overwriting existing today entries. */
+export const importPreviousAssignments = async (wardId: string, date: string): Promise<number> => {
+    const { data, error } = await supabase.rpc('import_previous_assignments', {
+        p_ward_id: wardId,
+        p_target_date: date,
+    });
+    if (error) throw error;
+    return data ?? 0;
+};

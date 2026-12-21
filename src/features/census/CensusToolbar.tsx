@@ -100,7 +100,14 @@ export function CensusToolbar({ workspace, isConfigMode, onToggleConfigMode }: C
             </div>
 
             {handoffAnchor && (
-                <HandoffSheet patients={patients} anchor={handoffAnchor} onClose={() => setHandoffAnchor(null)} />
+                <HandoffSheet
+                    patients={patients}
+                    wardId={ward.id}
+                    wardName={ward.name}
+                    selectedDate={selectedDate}
+                    anchor={handoffAnchor}
+                    onClose={() => setHandoffAnchor(null)}
+                />
             )}
             {isConfirmingClear && (
                 <ConfirmDialog

@@ -1,10 +1,10 @@
 import { act } from 'react';
 import { describe, expect, it } from 'vitest';
 import { TASK_TYPES } from '@/types/domain';
-import { makeTask } from '@/test/factories';
+import { makePatient, makeTask } from '@/test/factories';
 import { renderHook } from '@/test/renderHook';
 import vercelConfig from '../../../vercel.json';
-import { useCensusFilters } from './useCensusFilters';
+import { filterCensusPatients, useCensusFilters } from './useCensusFilters';
 
 describe('useCensusFilters', () => {
     it('returns null when inactive and filters across all 7 categories intersected with pending-only', async () => {
@@ -42,6 +42,49 @@ describe('useCensusFilters', () => {
             hook.current.togglePendingOnly();
         });
         expect(hook.current.matches).toBeNull();
+        await hook.unmount();
+    });
+
+    it('filters beds by accent-insensitive diagnosis, task text, and discharge_ready status', async () => {
+        const patients = [
+            makePatient({
+                id: 'p1',
+                bedNumber: '87',
+                diagnosis: 'Neumonía NAC III',
+                status: 'discharge_ready',
+                tasks: [makeTask({ id: 't1', description: 'Hemocultivo' })],
+            }),
+            makePatient({
+                id: 'p2',
+                bedNumber: '88',
+                diagnosis: 'ICC',
+                tasks: [
+                    makeTask({ id: 't2', description: 'Ecocardiograma' }),
+                    makeTask({ id: 't3', description: 'Control potasio' }),
+                ],
+            }),
+        ];
+
+        const hook = await renderHook(() => useCensusFilters());
+
+        await act(async () => {
+            hook.current.setQuery('neumonia');
+        });
+        expect(filterCensusPatients(patients, hook.current).map((e) => e.patient.id)).toEqual(['p1']);
+
+        await act(async () => {
+            hook.current.setQuery('ecocardio');
+        });
+        const taskMatches = filterCensusPatients(patients, hook.current);
+        expect(taskMatches.map((e) => e.patient.id)).toEqual(['p2']);
+        expect(patients[1]!.tasks.filter(taskMatches[0]!.taskFilter!).map((t) => t.id)).toEqual(['t2']);
+
+        await act(async () => {
+            hook.current.clear();
+            hook.current.toggleDischargeOnly();
+        });
+        expect(filterCensusPatients(patients, hook.current).map((e) => e.patient.id)).toEqual(['p1']);
+
         await hook.unmount();
     });
 });

@@ -1,13 +1,17 @@
-import { useMemo, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { WardDayGate } from '@/features/WardDayGate';
 import { useWorkspace } from '@/layout/useWorkspace';
+import type { CensusPatient, PatientTask } from '@/types/domain';
+import { ConfirmDialog } from '@/ui/ConfirmDialog';
 import { Icon } from '@/ui/Icon';
 import { MAX_BEDS, nextBedNumber } from './beds';
 import { CensusToolbar } from './CensusToolbar';
+import { EditTaskSheet } from './EditTaskSheet';
 import { FilterChips } from './FilterChips';
+import { MoveBedSheet } from './MoveBedSheet';
 import { PatientCard } from './PatientCard';
 import type { CensusActions } from './useCensus';
-import { useCensusFilters } from './useCensusFilters';
+import { filterCensusPatients, useCensusFilters } from './useCensusFilters';
 
 export function WardDashboard() {
     const workspace = useWorkspace();
@@ -15,9 +19,17 @@ export function WardDashboard() {
     const filters = useCensusFilters();
     const [isConfigMode, setIsConfigMode] = useState(false);
     const [isAddingBed, setIsAddingBed] = useState(false);
+    const [editTarget, setEditTarget] = useState<{ anchor: DOMRect; task: PatientTask; bedNumber: string } | null>(null);
+    const [deleteTarget, setDeleteTarget] = useState<PatientTask | null>(null);
+    const [moveTarget, setMoveTarget] = useState<{ anchor: DOMRect; patient: CensusPatient } | null>(null);
     const { keep } = filters;
-    const matches = isConfigMode ? null : filters.matches;
-    const visiblePatients = matches ? patients.filter((patient) => patient.tasks.some(matches)) : patients;
+
+    const visibleEntries = useMemo(
+        () => (isConfigMode
+            ? patients.map((patient) => ({ patient, taskFilter: null }))
+            : filterCensusPatients(patients, filters)),
+        [isConfigMode, patients, filters],
+    );
 
     const cardActions = useMemo<CensusActions>(() => ({
         ...actions,
@@ -26,6 +38,14 @@ export function WardDashboard() {
             return actions.toggleStep(task, index);
         },
     }), [actions, keep]);
+
+    const openEditTask = useCallback((anchor: DOMRect, task: PatientTask, bedNumber: string) => {
+        setEditTarget({ anchor, task, bedNumber });
+    }, []);
+
+    const openMoveBed = useCallback((anchor: DOMRect, patient: CensusPatient) => {
+        setMoveTarget({ anchor, patient });
+    }, []);
 
     const toggleConfigMode = () => {
         if (isConfigMode && document.activeElement instanceof HTMLInputElement) {
@@ -52,26 +72,28 @@ export function WardDashboard() {
             {!isConfigMode && <FilterChips patients={patients} filters={filters} />}
 
             <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,350px),1fr))] items-start gap-3 sm:gap-4">
-                {visiblePatients.map((patient) => (
+                {visibleEntries.map(({ patient, taskFilter }) => (
                     <PatientCard
                         key={patient.id}
                         patient={patient}
                         actions={cardActions}
-                        matches={matches}
+                        matches={taskFilter}
                         marks={marks.get(patient.id)}
                         isConfigMode={isConfigMode}
                         onAddTask={workspace.openNewTask}
+                        onEditTask={openEditTask}
+                        onOpenMoveBed={openMoveBed}
                     />
                 ))}
 
-                {visiblePatients.length === 0 && !isConfigMode && (
+                {visibleEntries.length === 0 && !isConfigMode && (
                     <div className="col-span-full py-14 text-center text-muted">
-                        <Icon name={patients.length === 0 ? 'bed' : 'check'} size={38} />
-                        <p className="mt-2 text-xl font-bold text-ink">{patients.length === 0 ? 'Sin camas' : 'Nada pendiente'}</p>
+                        <Icon name={patients.length === 0 ? 'bed' : filters.normalizedQuery ? 'search' : 'check'} size={38} />
+                        <p className="mt-2 text-xl font-bold text-ink">{patients.length === 0 ? 'Sin camas' : 'Sin resultados'}</p>
                         <p className="mt-1">
                             {patients.length === 0
                                 ? 'Añádelas desde «Más opciones», en «Editar camas».'
-                                : 'No quedan tareas con este filtro.'}
+                                : 'No hay camas ni tareas con este filtro.'}
                         </p>
                     </div>
                 )}
@@ -88,6 +110,36 @@ export function WardDashboard() {
                     </button>
                 )}
             </div>
+
+            {editTarget && (
+                <EditTaskSheet
+                    task={editTarget.task}
+                    bedNumber={editTarget.bedNumber}
+                    patients={patients}
+                    anchor={editTarget.anchor}
+                    onSave={actions.editTask}
+                    onDelete={setDeleteTarget}
+                    onClose={() => setEditTarget(null)}
+                />
+            )}
+            {deleteTarget && (
+                <ConfirmDialog
+                    title="¿Borrar esta tarea?"
+                    message={deleteTarget.description}
+                    confirmLabel="Borrar"
+                    onConfirm={() => void actions.removeTask(deleteTarget)}
+                    onClose={() => setDeleteTarget(null)}
+                />
+            )}
+            {moveTarget && (
+                <MoveBedSheet
+                    patient={moveTarget.patient}
+                    patients={patients}
+                    anchor={moveTarget.anchor}
+                    onMove={actions.moveBed}
+                    onClose={() => setMoveTarget(null)}
+                />
+            )}
         </WardDayGate>
     );
 }

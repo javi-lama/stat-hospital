@@ -3,18 +3,41 @@ import { useEffect, useId, useRef, useState, type CSSProperties } from 'react';
 import { useForm, useWatch } from 'react-hook-form';
 import { z } from 'zod';
 import { formatDateForDB, formatDateForUI, formatDayMonth } from '@/lib/dateUtils';
-import { TASK_META } from '@/lib/taskMeta';
+import { parseTaskLines, TASK_META } from '@/lib/taskMeta';
 import type { NewTask } from '@/services/tasks';
 import { TASK_TYPES, type CensusPatient } from '@/types/domain';
 import { Button } from '@/ui/Button';
 import { Icon } from '@/ui/Icon';
 import { SegmentedControl } from '@/ui/SegmentedControl';
 
+const MAX_BATCH_TASKS = 10;
+const MAX_DESCRIPTION_CHARS = 500;
+
 const newTaskSchema = z.object({
     patientId: z.string().min(1, 'Elige una cama'),
     type: z.enum(TASK_TYPES),
     workflow: z.enum(['clinical', 'admin']),
-    description: z.string().trim().min(3, 'Escribe al menos 3 letras').max(500, 'Máximo 500 caracteres'),
+    description: z.string().superRefine((raw, ctx) => {
+        const lines = parseTaskLines(raw);
+        if (lines.length === 0) {
+            ctx.addIssue({ code: 'custom', message: 'Escribe al menos 3 letras' });
+            return;
+        }
+        if (lines.length > MAX_BATCH_TASKS) {
+            ctx.addIssue({ code: 'custom', message: `Máximo ${MAX_BATCH_TASKS} tareas a la vez` });
+            return;
+        }
+        if (lines.some((line) => line.length < 3)) {
+            ctx.addIssue({
+                code: 'custom',
+                message: lines.length === 1 ? 'Escribe al menos 3 letras' : 'Cada línea debe tener al menos 3 letras',
+            });
+            return;
+        }
+        if (lines.some((line) => line.length > MAX_DESCRIPTION_CHARS)) {
+            ctx.addIssue({ code: 'custom', message: `Máximo ${MAX_DESCRIPTION_CHARS} caracteres por tarea` });
+        }
+    }),
 });
 type FormValues = z.infer<typeof newTaskSchema>;
 
@@ -34,13 +57,15 @@ export interface NewTaskFormProps {
     isToday: boolean;
     /** Resolves to false when the task could not be saved. */
     onCreate: (task: NewTask) => Promise<boolean>;
+    /** Resolves to false when a multi-line batch could not be saved. */
+    onCreateBatch?: (tasks: NewTask[]) => Promise<boolean>;
     onCreated?: () => void;
     /** Moves the workspace back to today after choosing "Crear para hoy". */
     onCorrectedToToday?: () => void;
 }
 
 export function NewTaskForm({
-    patients, patientId: initialPatientId = '', selectedDate, isToday, onCreate, onCreated, onCorrectedToToday,
+    patients, patientId: initialPatientId = '', selectedDate, isToday, onCreate, onCreateBatch, onCreated, onCorrectedToToday,
 }: NewTaskFormProps) {
     const id = useId();
     const [isSaving, setIsSaving] = useState(false);
@@ -52,7 +77,9 @@ export function NewTaskForm({
         defaultValues: { patientId: initialPatientId, type: 'lab', workflow: 'clinical', description: '' },
     });
     // Controlled: the list is empty while a day loads, and the browser would forget the choice.
-    const [patientId, workflow] = useWatch({ control, name: ['patientId', 'workflow'] });
+    const [patientId, workflow, rawDescription] = useWatch({ control, name: ['patientId', 'workflow', 'description'] });
+    const lines = parseTaskLines(rawDescription ?? '');
+    const batchCount = lines.length;
 
     useEffect(() => {
         // The message makes the form taller: keep it and the button in view.
@@ -66,8 +93,38 @@ export function NewTaskForm({
             setSaveError('Esa cama ya no está en este servicio.');
             return;
         }
+        const dueDate = formatDateForDB(date);
+        const descriptions = parseTaskLines(values.description);
         setIsSaving(true);
-        const isCreated = await onCreate({ ...values, dueDate: formatDateForDB(date) });
+        let isCreated: boolean;
+        if (descriptions.length > 1) {
+            const batch: NewTask[] = descriptions.map((description) => ({
+                patientId: values.patientId,
+                type: values.type,
+                workflow: values.workflow,
+                description,
+                dueDate,
+            }));
+            if (onCreateBatch) {
+                isCreated = await onCreateBatch(batch);
+            } else {
+                isCreated = true;
+                for (const item of batch) {
+                    if (!(await onCreate(item))) {
+                        isCreated = false;
+                        break;
+                    }
+                }
+            }
+        } else {
+            isCreated = await onCreate({
+                patientId: values.patientId,
+                type: values.type,
+                workflow: values.workflow,
+                description: descriptions[0] ?? values.description.trim(),
+                dueDate,
+            });
+        }
         setIsSaving(false);
         if (!isCreated) {
             setSaveError('No se pudo guardar. Revisa tu conexión e inténtalo de nuevo.');
@@ -119,12 +176,17 @@ export function NewTaskForm({
                     id={`${id}-description`}
                     data-autofocus
                     rows={2}
-                    maxLength={500}
-                    placeholder="IC a Cardiología por riesgo quirúrgico"
+                    maxLength={MAX_DESCRIPTION_CHARS * MAX_BATCH_TASKS + 200}
+                    placeholder="IC a Cardiología por riesgo quirúrgico (o varias líneas)"
                     {...register('description')}
                     aria-invalid={Boolean(errors.description)}
                     className={`${FIELD_CLASS} resize-none placeholder:text-muted`}
                 />
+                {batchCount > 1 && !errors.description && (
+                    <p className="mt-1.5 text-sm font-medium text-primary">
+                        Se crearán {batchCount} tareas (una por línea)
+                    </p>
+                )}
                 {errors.description && <p role="alert" className="mt-1.5 text-danger">{errors.description.message}</p>}
             </div>
 
@@ -163,7 +225,9 @@ export function NewTaskForm({
 
                 {isToday ? (
                     <Button type="submit" size="lg" variant="filled" disabled={isSaving} className="w-full">
-                        {isSaving ? 'Guardando…' : 'Crear tarea'}
+                        {isSaving
+                            ? 'Guardando…'
+                            : batchCount > 1 ? `Crear ${batchCount} tareas` : 'Crear tarea'}
                     </Button>
                 ) : (
                     <div className="space-y-3">

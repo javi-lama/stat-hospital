@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { mapTaskRow } from '@/services/tasks';
 import { makePatient, makeTask } from '@/test/factories';
+import type { DailyTracking } from '@/types/domain';
 import { generateHandoffText } from './handoffGenerator';
 
 const done = { label: 'Hecho', value: true };
@@ -10,6 +11,8 @@ describe('generateHandoffText', () => {
     const patients = [
         makePatient({
             bedNumber: '87',
+            diagnosis: 'NAC III',
+            status: 'discharge_ready',
             tasks: [
                 makeTask({ id: 'a', type: 'procedure', description: 'Curación', steps: [todo] }),
                 makeTask({ id: 'b', type: 'lab', description: 'PCR', steps: [done, todo] }),
@@ -48,5 +51,38 @@ describe('generateHandoffText', () => {
         ];
         expect(generateHandoffText(allDone, 'missing')).toBe('');
         expect(generateHandoffText([], 'all')).toBe('');
+    });
+
+    it('includes ward header, diagnosis, discharge tag, and EVOS/BH status when requested', () => {
+        const tracking = new Map<string, DailyTracking>([
+            ['p1', { bhDone: true, evosDone: false, assignedMd: 'Dra. Sol' }],
+        ]);
+
+        const missingReport = generateHandoffText(patients, 'missing', {
+            wardName: 'Medicina Interna',
+            dateLabel: 'Hoy, 20 dic',
+            includeDiagnosis: true,
+            tracking,
+        });
+        expect(missingReport).toBe([
+            '*ENTREGA MEDICINA INTERNA – Hoy, 20 dic*',
+            '',
+            '*CAMA 87 (NAC III) [Posible alta] – Tareas que faltan:*',
+            '- 🧪 PCR ✅⬜️',
+            '- 🩹 Curación ⬜️',
+            '- 📋 Falta Evolución',
+            '',
+            '*CAMA 88 (NAC) – Pendientes:*',
+            '- 💧 Falta Balance Hídrico',
+            '- 📋 Falta Evolución',
+        ].join('\n'));
+
+        const fullReport = generateHandoffText(patients, 'all', {
+            wardName: 'Medicina Interna',
+            includeDiagnosis: true,
+            tracking,
+        });
+        expect(fullReport).toContain('- 💧 Balance: ✅ · Evolución: ⬜️ (Dra. Sol)');
+        expect(fullReport).toContain('*CAMA 88 (NAC) – 100% completado*\n- 💧 Balance: ⬜️ · Evolución: ⬜️');
     });
 });

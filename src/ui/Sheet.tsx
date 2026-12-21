@@ -163,7 +163,7 @@ export function Sheet({ title, subtitle, anchor, isMenu = false, onClose, childr
                     <div aria-hidden="true" className="grid h-6 place-items-center sm:hidden">
                         <span className="h-[5px] w-10 rounded-full bg-fill-strong" />
                     </div>
-                    <div className={cn('flex items-center gap-3 px-5 pb-3 sm:pt-4.5', isMenu && 'sr-only')}>
+                    <div className={cn('flex items-center gap-3 px-5 pb-1.5 sm:pt-4.5', isMenu && 'sr-only')}>
                         <div className="min-w-0 flex-1">
                             <h2 id={titleId} className="text-[21px] leading-tight font-bold tracking-[-0.018em]">{title}</h2>
                             {subtitle && <p className="truncate text-muted">{subtitle}</p>}
@@ -174,7 +174,7 @@ export function Sheet({ title, subtitle, anchor, isMenu = false, onClose, childr
                 <div
                     className={cn(
                         'min-h-0 overflow-y-auto overscroll-contain pb-[max(1.25rem,env(safe-area-inset-bottom))]',
-                        isMenu ? 'px-2.5 sm:p-1.5' : 'px-5',
+                        isMenu ? 'px-2.5 pt-1.5 sm:p-1.5' : 'px-5 pt-1.5',
                     )}
                 >
                     <CloseSheetContext value={() => close()}>{children}</CloseSheetContext>

@@ -30,7 +30,7 @@ const mapPatients = (
     return next.some((patient, i) => patient !== patients[i]) ? next : patients;
 };
 
-type PatientPatch = Partial<Pick<CensusPatient, 'bedNumber' | 'diagnosis'>>;
+type PatientPatch = Partial<Pick<CensusPatient, 'bedNumber' | 'diagnosis' | 'status'>>;
 
 export const patchPatient = (
     patients: CensusPatient[],
@@ -44,9 +44,14 @@ export const patchPatient = (
         if (expected) {
             if (expected.bedNumber !== undefined && patient.bedNumber !== expected.bedNumber) return patient;
             if (expected.diagnosis !== undefined && patient.diagnosis !== expected.diagnosis) return patient;
+            if (expected.status !== undefined && patient.status !== expected.status) return patient;
         }
         const next = { ...patient, ...patch };
-        return next.bedNumber === patient.bedNumber && next.diagnosis === patient.diagnosis ? patient : next;
+        return next.bedNumber === patient.bedNumber
+            && next.diagnosis === patient.diagnosis
+            && next.status === patient.status
+            ? patient
+            : next;
     });
 
 export const patchTask = (

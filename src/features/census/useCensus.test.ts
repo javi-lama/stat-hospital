@@ -11,11 +11,16 @@ const mocks = vi.hoisted(() => ({
     addBed: vi.fn(),
     removeBed: vi.fn(),
     restoreBed: vi.fn(),
+    dischargeBed: vi.fn(),
+    undoDischargeBed: vi.fn(),
+    movePatientBed: vi.fn(),
     updateBedNumber: vi.fn(),
     updateDiagnosis: vi.fn(),
+    updatePatientStatus: vi.fn(),
     updateTaskSteps: vi.fn(),
-    updateTaskDescription: vi.fn(),
+    saveTaskEdit: vi.fn(),
     createTask: vi.fn(),
+    createTasks: vi.fn(),
     deleteTask: vi.fn(),
     restoreTask: vi.fn(),
     clearDay: vi.fn(),
@@ -47,8 +52,12 @@ vi.mock('@/services/patients', () => ({
     addBed: mocks.addBed,
     removeBed: mocks.removeBed,
     restoreBed: mocks.restoreBed,
+    dischargeBed: mocks.dischargeBed,
+    undoDischargeBed: mocks.undoDischargeBed,
+    movePatientBed: mocks.movePatientBed,
     updateBedNumber: mocks.updateBedNumber,
     updateDiagnosis: mocks.updateDiagnosis,
+    updatePatientStatus: mocks.updatePatientStatus,
     isDuplicateBedError: (e: unknown) => typeof e === 'object' && e !== null && 'code' in e && e.code === '23505',
 }));
 
@@ -57,8 +66,9 @@ vi.mock('@/services/tasks', async (importOriginal) => {
     return {
         ...actual,
         updateTaskSteps: mocks.updateTaskSteps,
-        updateTaskDescription: mocks.updateTaskDescription,
+        saveTaskEdit: mocks.saveTaskEdit,
         createTask: mocks.createTask,
+        createTasks: mocks.createTasks,
         deleteTask: mocks.deleteTask,
         restoreTask: mocks.restoreTask,
         clearDay: mocks.clearDay,
@@ -266,6 +276,92 @@ describe('useCensus (coalescing & partial failure safety)', () => {
         });
         expect(mocks.restoreBed).toHaveBeenCalledWith('p1');
         expect(mocks.toastInfo).toHaveBeenCalledWith('La cama 87 ya estaba ocupada: se restauró como 87 (2)');
+
+        await hook.unmount();
+    });
+
+    it('supports batch task creation, full task editing across beds, discharge + undo, bed swap, and discharge_ready rollback', async () => {
+        const task = makeTask({ id: 't1', patientId: 'p1', description: 'Hemograma', dueDate: DAY });
+        const p1 = makePatient({ id: 'p1', bedNumber: '87', tasks: [task] });
+        const p2 = makePatient({ id: 'p2', bedNumber: '88', tasks: [] });
+        mocks.getWardCensus.mockResolvedValue([p1, p2]);
+
+        const hook = await renderHook(() => useCensus('w1', DAY));
+
+        // 1. Multi-line batch creation
+        mocks.createTasks.mockResolvedValueOnce([
+            makeTask({ id: 't2', patientId: 'p1', description: 'PCR' }),
+            makeTask({ id: 't3', patientId: 'p1', description: 'AGA' }),
+        ]);
+        let ok = false;
+        await act(async () => {
+            ok = await hook.current.actions.addTasks([
+                { patientId: 'p1', type: 'lab', workflow: 'admin', description: 'PCR', dueDate: DAY },
+                { patientId: 'p1', type: 'lab', workflow: 'admin', description: 'AGA', dueDate: DAY },
+            ]);
+        });
+        expect(ok).toBe(true);
+        expect(mocks.toastSuccess).toHaveBeenCalledWith('Tareas creadas: 2');
+        expect(hook.current.patients[0]!.tasks.map((t) => t.id)).toEqual(['t1', 't2', 't3']);
+
+        // 2. Full task edit moving task from p1 -> p2, returning false on offline error without throwing
+        mocks.saveTaskEdit.mockRejectedValueOnce(new Error('Offline'));
+        await act(async () => {
+            ok = await hook.current.actions.editTask(task, {
+                patientId: 'p2',
+                description: 'Hemograma urgente',
+                type: 'lab',
+                steps: task.steps,
+                dueDate: DAY,
+            });
+        });
+        expect(ok).toBe(false);
+
+        mocks.saveTaskEdit.mockResolvedValueOnce({ ...task, patientId: 'p2', description: 'Hemograma urgente' });
+        await act(async () => {
+            ok = await hook.current.actions.editTask(task, {
+                patientId: 'p2',
+                description: 'Hemograma urgente',
+                type: 'lab',
+                steps: task.steps,
+                dueDate: DAY,
+            });
+        });
+        expect(ok).toBe(true);
+        expect(hook.current.patients[1]!.tasks.map((t) => t.id)).toEqual(['t1']);
+
+        // 3. Optimistic toggleDischargeReady rolls back ONLY status if server fails
+        mocks.updatePatientStatus.mockRejectedValueOnce(new Error('Offline'));
+        await act(async () => {
+            await hook.current.actions.toggleDischargeReady(hook.current.patients[0]!);
+        });
+        expect(hook.current.patients[0]!.status).toBe('stable');
+
+        // 4. Discharge bed + DESHACER calls undoDischargeBed
+        mocks.dischargeBed.mockResolvedValueOnce('p1-new');
+        mocks.undoDischargeBed.mockResolvedValueOnce('87');
+        await act(async () => {
+            await hook.current.actions.dischargeBed(p1);
+        });
+        const undoDischarge = mocks.toastSuccess.mock.calls.at(-1)?.[1] as { action?: { onClick?: () => void } } | undefined;
+        await act(async () => {
+            await undoDischarge?.action?.onClick?.();
+        });
+        expect(mocks.undoDischargeBed).toHaveBeenCalledWith('p1', 'p1-new');
+
+        // 5. Move / swap bed toast and inline failure return
+        mocks.movePatientBed.mockResolvedValueOnce(true);
+        await act(async () => {
+            ok = await hook.current.actions.moveBed(p1, '88');
+        });
+        expect(ok).toBe(true);
+        expect(mocks.toastSuccess).toHaveBeenCalledWith('Camas 87 y 88 intercambiadas');
+
+        mocks.movePatientBed.mockRejectedValueOnce(new Error('Offline'));
+        await act(async () => {
+            ok = await hook.current.actions.moveBed(p1, '89');
+        });
+        expect(ok).toBe(false);
 
         await hook.unmount();
     });

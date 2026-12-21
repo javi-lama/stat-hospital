@@ -31,7 +31,7 @@ export const getWardCensus = async (wardId: string, dueDate: string, signal: Abo
 
 const updatePatient = async (
     patientId: string,
-    patch: { bed_number?: string; diagnosis?: string; deleted_at?: string | null },
+    patch: { bed_number?: string; diagnosis?: string; status?: CensusPatient['status']; deleted_at?: string | null },
 ): Promise<void> => {
     const { data, error } = await supabase.from('patients').update(patch).eq('id', patientId).select('id');
     if (error) throw error;
@@ -43,6 +43,9 @@ export const updateDiagnosis = (patientId: string, diagnosis: string) => updateP
 export const updateBedNumber = (patientId: string, bedNumber: string) =>
     updatePatient(patientId, { bed_number: bedNumber });
 
+export const updatePatientStatus = (patientId: string, status: CensusPatient['status']) =>
+    updatePatient(patientId, { status });
+
 /** Soft delete: tasks and tracking stay in the database and the bed can be restored. */
 export const removeBed = (patientId: string) => updatePatient(patientId, { deleted_at: new Date().toISOString() });
 
@@ -51,6 +54,34 @@ export const restoreBed = async (patientId: string): Promise<string> => {
     if (error) throw error;
     if (!data) throw new Error('restoreBed: no bed was restored');
     return data;
+};
+
+/** Archives the outgoing patient episode and opens a clean active bed with the same bed number. */
+export const dischargeBed = async (patientId: string): Promise<string> => {
+    const { data, error } = await supabase.rpc('discharge_bed', { p_patient_id: patientId });
+    if (error) throw error;
+    if (!data) throw new Error('dischargeBed: no replacement bed created');
+    return data;
+};
+
+export const undoDischargeBed = async (previousPatientId: string, newPatientId: string): Promise<string> => {
+    const { data, error } = await supabase.rpc('undo_discharge_bed', {
+        p_previous_patient_id: previousPatientId,
+        p_new_patient_id: newPatientId,
+    });
+    if (error) throw error;
+    if (!data) throw new Error('undoDischargeBed: no bed was restored');
+    return data;
+};
+
+/** Moves a patient to targetBedNumber, swapping atomically if that bed is currently occupied. */
+export const movePatientBed = async (patientId: string, targetBedNumber: string): Promise<boolean> => {
+    const { data, error } = await supabase.rpc('move_patient_bed', {
+        p_patient_id: patientId,
+        p_target_bed_number: targetBedNumber,
+    });
+    if (error) throw error;
+    return Boolean(data);
 };
 
 export const addBed = async (wardId: string, bedNumber: string): Promise<void> => {
