@@ -94,7 +94,7 @@ export function FilterChips({ patients, filters }: { patients: CensusPatient[]; 
                             icon="door_open"
                             label="Posible alta"
                             count={dischargeCount}
-                            tone="var(--color-success)"
+                            tone="var(--color-discharge)"
                             isSelected={filters.isDischargeOnly}
                             onToggle={filters.toggleDischargeOnly}
                         />

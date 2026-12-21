@@ -72,7 +72,7 @@ export const PatientCard = memo(function PatientCard({
                                                     {bedNumber}
                                                 </span>
                                                 {isDischargeReady && (
-                                                    <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-primary-soft px-2.5 py-0.5 text-xs font-semibold text-primary">
+                                                    <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-discharge-soft px-2.5 py-0.5 text-xs font-semibold text-discharge">
                                                         Posible alta
                                                     </span>
                                                 )}

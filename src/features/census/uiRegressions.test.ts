@@ -146,6 +146,8 @@ describe('UI clinical regressions (SSR markup)', () => {
             }),
         );
         expect(cardHtml).toContain('Posible alta');
+        expect(cardHtml).toContain('bg-discharge-soft');
+        expect(cardHtml).toContain('text-discharge');
         expect(cardHtml).toContain('justify-between');
         expect(cardHtml).toContain('items-center');
         expect(cardHtml).toContain('OBSERVACION-12B');
