@@ -13,7 +13,8 @@
     "preview": "vite preview",
     "db:test": "supabase test db",
     "db:types": "supabase gen types typescript --local --schema public > src/types/database.ts",
-    "icons:sync": "node scripts/sync-icons.mjs"
+    "icons:sync": "node scripts/sync-icons.mjs",
+    "db:auth": "node scripts/check-local-auth.mjs"
   },
   "dependencies": {
     "@hookform/resolvers": "^5.2.2",

@@ -11,6 +11,7 @@ npm run dev         # app against .env.local, which points to PRODUCTION data
 npm run lint && npm test && npm run build   # run before every commit
 supabase start      # local database; synthetic users are in supabase/seed.sql
 npm run db:test     # schema, trigger and permission tests
+npm run db:auth     # seed users sign in, public sign-up stays closed
 npm run db:types    # regenerate src/types/database.ts after a migration
 ```
 ## Role
