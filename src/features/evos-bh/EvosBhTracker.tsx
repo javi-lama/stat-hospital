@@ -61,12 +61,12 @@ export function EvosBhTracker() {
             onReload={async () => {
                 await Promise.all([reload(), census.reload()]);
             }}
-            loadingText="Cargando EVOS y BH"
+            loadingText="Cargando evoluciones"
         >
             <div className="mx-auto max-w-270">
                 <header className="flex flex-wrap items-center justify-between gap-x-6 gap-y-4 pt-3 pb-4 sm:pt-4.5">
                     <div>
-                        <h1 className="page-title">EVOS y BH</h1>
+                        <h1 className="page-title">Evoluciones</h1>
                         <p className="mt-1 text-muted">En historia clínica</p>
                     </div>
                     <div className="flex flex-wrap items-center gap-5 sm:gap-7">

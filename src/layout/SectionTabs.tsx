@@ -7,7 +7,7 @@ import { SegmentThumb } from '@/ui/SegmentedControl';
 
 const SECTIONS: { path: string; label: string; icon: IconName }[] = [
     { path: '/', label: 'Tareas', icon: 'checklist' },
-    { path: '/evos', label: 'EVOS y BH', icon: 'water_drop' },
+    { path: '/evos', label: 'Evoluciones', icon: 'water_drop' },
 ];
 
 const useSectionIndex = () => {
